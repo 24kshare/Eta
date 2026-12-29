@@ -1,7 +1,7 @@
 name: Apply Eta universal compat patch
 
 # 只需要在浏览器里上传这几个文件到 fork 仓库：
-#   1. Eta-4.0.3-universal-compat.patch  （仓库根目录）
+#   1. Eta-4.0.4-universal-compat.patch  （仓库根目录）
 #   2. .github/workflows/apply-eta-compat.yml  （本文件）
 #   3. README-compat.md  （可选：兼容版 README，会自动覆盖生成树里的 README.md）
 # 手动运行本工作流后，会自动基于上游 114ef8bd 应用补丁，
@@ -25,21 +25,21 @@ jobs:
           path: fork
           fetch-depth: 0
 
-      - name: Checkout upstream 4.0.3
+      - name: Checkout upstream 4.0.4
         uses: actions/checkout@v6
         with:
           repository: Mangi-11/Eta
-          ref: 114ef8bd37534a30023d1cf698df48eb69abbb5a
+          ref: 28c4cdd5a7f18704d1f174790ad0447f37d2720b
           path: eta
           fetch-depth: 0
 
       - name: Apply compat patch
         working-directory: eta
         run: |
-          git apply --check ../fork/Eta-4.0.3-universal-compat.patch
-          git apply ../fork/Eta-4.0.3-universal-compat.patch
+          git apply --check ../fork/Eta-4.0.4-universal-compat.patch
+          git apply ../fork/Eta-4.0.4-universal-compat.patch
           # 把补丁与本工作流一并保留在生成的目录树里，便于下次同步上游时复用
-          cp ../fork/Eta-4.0.3-universal-compat.patch .
+          cp ../fork/Eta-4.0.4-universal-compat.patch .
           mkdir -p .github/workflows
           cp ../fork/.github/workflows/apply-eta-compat.yml .github/workflows/
           # 用 fork 分支里的兼容版说明覆盖上游原版 README（未提供则保持上游原样）
@@ -71,7 +71,7 @@ jobs:
         if: env.ETA_RELEASE_STORE_FILE != ''
         uses: actions/upload-artifact@v7
         with:
-          name: Eta-v4.0.3-universal
+          name: Eta-v4.0.4-universal
           path: eta/app/build/outputs/apk/debug/Eta-v*.apk
 
       - name: Export patched source tree
@@ -81,7 +81,7 @@ jobs:
       - name: Upload patched source tree
         uses: actions/upload-artifact@v7
         with:
-          name: Eta-4.0.3-universal-source
+          name: Eta-4.0.4-universal-source
           path: ${{ runner.temp }}/eta-compat-universal-source.tar.gz
 
       - name: Commit and push to compat-universal
@@ -93,7 +93,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           if ! git diff --cached --quiet; then
-            git commit -m "Eta 4.0.3 universal compat (Android 10~16, minSdk 29)"
+            git commit -m "Eta 4.0.4 universal compat (Android 10~16, minSdk 29)"
           fi
           # actions/checkout 为读取上游仓库写入的 extraheader 会覆盖推送鉴权，先清除
           git config --unset-all http.https://github.com/.extraheader || true
