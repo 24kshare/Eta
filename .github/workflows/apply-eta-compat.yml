@@ -64,17 +64,35 @@ jobs:
 
       - name: Upload debug APK
         if: env.ETA_RELEASE_STORE_FILE != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Eta-v4.0.3-universal
           path: eta/app/build/outputs/apk/debug/Eta-v*.apk
 
+      - name: Export patched source tree
+        working-directory: eta
+        run: git archive HEAD | gzip > "$RUNNER_TEMP/eta-compat-universal-source.tar.gz"
+
+      - name: Upload patched source tree
+        uses: actions/upload-artifact@v7
+        with:
+          name: Eta-4.0.3-universal-source
+          path: ${{ runner.temp }}/eta-compat-universal-source.tar.gz
+
       - name: Commit and push to compat-universal
         working-directory: eta
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "Eta 4.0.3 universal compat (Android 10~16, minSdk 29)"
-          git remote add fork "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
-          git push --force fork HEAD:compat-universal
+          if ! git diff --cached --quiet; then
+            git commit -m "Eta 4.0.3 universal compat (Android 10~16, minSdk 29)"
+          fi
+          # actions/checkout 为读取上游仓库写入的 extraheader 会覆盖推送鉴权，先清除
+          git config --unset-all http.https://github.com/.extraheader || true
+          if ! git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:compat-universal; then
+            echo "::error::推送 compat-universal 分支失败：请到 Settings -> Actions -> General -> Workflow permissions 勾选 Read and write permissions 后重跑；APK 与源码树仍可从本次 Artifacts 下载"
+            exit 1
+          fi
