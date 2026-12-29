@@ -2,11 +2,11 @@
 
 **简体中文** | [English](README_EN.md)
 
-[![GitHub Stars](https://img.shields.io/github/stars/Mangi-11/Eta?logo=github&label=Stars&color=1677FF)](https://github.com/Mangi-11/Eta/stargazers)
-[![GitHub Releases 累计下载量](https://img.shields.io/github/downloads/Mangi-11/Eta/total?logo=github&label=Downloads&color=1677FF)](https://github.com/Mangi-11/Eta/releases)
+[![GitHub Stars](https://img.shields.io/github/stars/24kshare/Eta?logo=github&label=Stars&color=1677FF)](https://github.com/24kshare/Eta/stargazers)
+[![GitHub Releases 累计下载量](https://img.shields.io/github/downloads/24kshare/Eta/total?logo=github&label=Downloads&color=1677FF)](https://github.com/24kshare/Eta/releases)
 ![minSdk 29](https://img.shields.io/badge/minSdk-29-3DDC84?logo=android&logoColor=white)
 ![ColorOS & HyperOS](https://img.shields.io/badge/ROM%20Integrations-ColorOS%20%26%20HyperOS-1677FF)
-[![GPL-3.0 License](https://img.shields.io/github/license/Mangi-11/Eta?color=1677FF)](LICENSE)
+[![GPL-3.0 License](https://img.shields.io/github/license/24kshare/Eta?color=1677FF)](LICENSE)
 
 <a href="https://trendshift.io/repositories/116433"><img src="https://trendshift.io/api/badge/trendshift/repositories/116433/daily?language=Kotlin" alt="Eta · Trendshift Kotlin 日榜" width="250" height="55"></a>
 
