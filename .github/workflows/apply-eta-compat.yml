@@ -1,0 +1,53 @@
+name: Apply Eta universal compat patch
+
+# 只需要在浏览器里上传两个文件到 fork 仓库：
+#   1. Eta-4.0.3-universal-compat.patch  （仓库根目录）
+#   2. .github/workflows/apply-eta-compat.yml  （本文件）
+# 手动运行本工作流后，会自动基于上游 114ef8bd 应用补丁，
+# 把完整项目目录树提交到 compat-universal 分支。
+# 补丁已去掉 .debug 后缀与 "Eta Debug" 应用名覆盖，
+# 因此用 assembleDebug 构建即得到官方包名 io.github.mangi.eta。
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply-patch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fork (holds patch and this workflow)
+        uses: actions/checkout@v4
+        with:
+          path: fork
+          fetch-depth: 0
+
+      - name: Checkout upstream 4.0.3
+        uses: actions/checkout@v4
+        with:
+          repository: Mangi-11/Eta
+          ref: 114ef8bd
+          path: eta
+          fetch-depth: 0
+
+      - name: Apply compat patch
+        working-directory: eta
+        run: |
+          git apply --check ../fork/Eta-4.0.3-universal-compat.patch
+          git apply ../fork/Eta-4.0.3-universal-compat.patch
+          # 把补丁与本工作流一并保留在生成的目录树里，便于下次同步上游时复用
+          cp ../fork/Eta-4.0.3-universal-compat.patch .
+          mkdir -p .github/workflows
+          cp ../fork/.github/workflows/apply-eta-compat.yml .github/workflows/
+
+      - name: Commit and push to compat-universal
+        working-directory: eta
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Eta 4.0.3 universal compat (Android 10~16, minSdk 29)"
+          git remote add fork "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          git push --force fork HEAD:compat-universal
