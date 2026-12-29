@@ -1,266 +1,146 @@
-IyBFdGEKCioq566A5L2T5Lit5paHKiogfCBbRW5nbGlzaF0oUkVBRE1FX0VO
-Lm1kKQoKWyFbR2l0SHViIFN0YXJzXShodHRwczovL2ltZy5zaGllbGRzLmlv
-L2dpdGh1Yi9zdGFycy8yNGtzaGFyZS9FdGE/bG9nbz1naXRodWImbGFiZWw9
-U3RhcnMmY29sb3I9MTY3N0ZGKV0oaHR0cHM6Ly9naXRodWIuY29tLzI0a3No
-YXJlL0V0YS9zdGFyZ2F6ZXJzKQpbIVtHaXRIdWIgUmVsZWFzZXMg57Sv6K6h
-5LiL6L296YePXShodHRwczovL2ltZy5zaGllbGRzLmlvL2dpdGh1Yi9kb3du
-bG9hZHMvMjRrc2hhcmUvRXRhL3RvdGFsP2xvZ289Z2l0aHViJmxhYmVsPURv
-d25sb2FkcyZjb2xvcj0xNjc3RkYpXShodHRwczovL2dpdGh1Yi5jb20vMjRr
-c2hhcmUvRXRhL3JlbGVhc2VzKQohW21pblNkayAyOV0oaHR0cHM6Ly9pbWcu
-c2hpZWxkcy5pby9iYWRnZS9taW5TZGstMjktM0REQzg0P2xvZ289YW5kcm9p
-ZCZsb2dvQ29sb3I9d2hpdGUpCiFbQ29sb3JPUyAmIEh5cGVyT1NdKGh0dHBz
-Oi8vaW1nLnNoaWVsZHMuaW8vYmFkZ2UvUk9NJTIwSW50ZWdyYXRpb25zLUNv
-bG9yT1MlMjAlMjYlMjBIeXBlck9TLTE2NzdGRikKWyFbR1BMLTMuMCBMaWNl
-bnNlXShodHRwczovL2ltZy5zaGllbGRzLmlvL2dpdGh1Yi9saWNlbnNlLzI0
-a3NoYXJlL0V0YT9jb2xvcj0xNjc3RkYpXShMSUNFTlNFKQoKPGEgaHJlZj0i
-aHR0cHM6Ly90cmVuZHNoaWZ0LmlvL3JlcG9zaXRvcmllcy8xMTY0MzMiPjxp
-bWcgc3JjPSJodHRwczovL3RyZW5kc2hpZnQuaW8vYXBpL2JhZGdlL3RyZW5k
-c2hpZnQvcmVwb3NpdG9yaWVzLzExNjQzMy9kYWlseT9sYW5ndWFnZT1Lb3Rs
-aW4iIGFsdD0iRXRhIMK3IFRyZW5kc2hpZnQgS290bGluIOaXpeamnCIgd2lk
-dGg9IjI1MCIgaGVpZ2h0PSI1NSI+PC9hPgoK5YmN5o+Q6K+05piO77ya5pys
-6aG555uu5Z+65LqO5LiK5ri46aG555uuIGh0dHBzOi8vZ2l0aHViLmNvbS9N
-YW5naS0xMS9FdGEg5L+u5pS577yM5aKe5Yqg5ZCR5LiL5YW85a655YiwQW5k
-cm9pZCAxMOOAguS4iua4uOS4jeaUr+aMgeaXp+eJiOacrEFuZHJvaWTmmK/l
-m6DkuLrmnInkupvlip/og73noa7lrp7lnKjkvY7niYjmnKzml6Dms5Xkvb/n
-lKjvvIzlm6DmraTkuIrmuLjkuIDliIDliIfnm7TmjqXmiorniYjmnKzpmZDl
-iLbliLBBbmRyb2lkIDE044CC5pys6aG555uu55qE5YGa5rOV5piv55u05o6l
-5Yig6Zmk5oiW6ICF5Y+Y54Gw77yM56aB55So5LiN5pSv5oyB55qE5Yqf6IO9
-77yM6ZmN5L2O54mI5pys6ZmQ5Yi277yM5bm25o+Q56S655u45YWz5Yqf6IO9
-6ZyA6KaB55qEQW5kcm9pZOeJiOacrOOAguemgeeUqOeahOebuOWFs+WKn+iD
-veWcqOiuvue9rumHjOeahOKAnOezu+e7n+WFvOWuueaAp+KAneS4iuWPr+S7
-peafpeeci+OAguWboOatpOacrOmhueebruWPquaYr+eyvueugO+8jOS4jeaY
-r+S/ruWkje+8jOW5tuS4lOWFqOmDqOeUqEFJ5L+u5pS577yM5Y+v6IO95Lya
-5pyJ6YOo5YiG5Yqf6IO95pyJ6Zeu6aKY77yM6K+36Ieq6KGM5L2/55SoQUnk
-v67lpI3jgILkuLrkuobmlbDmja7nmoTkvKDnu63vvIzph4fnlKjkuoblkozl
-jp/pobnnm67nm7jlkIznmoTljIXlkI3vvIzpnIDopoHmoLjlv4PnoLTop6Po
-pobnm5blronoo4XjgIIKCuS7peS4i+S4uuWOn+mhueebruivtOaYju+8mgoK
-KirlpKfmqKHlnovml7bku6PnmoQgQUkg5Yqp5omL77yM5Lmf5pivIEFuZHJv
-aWQg5Y6f55SfIEhhcm5lc3PjgIIqKgoK5omL5py66aKE6KOF5Yqp5omL5o+h
-5pyJ57O757uf5YWl5Y+j5LiO5pys5py66K6w5b+G5bqT77yM5L2G57uR5a6a
-6Ieq5a625qih5Z6L44CB6Zq+5Lul6Lef5LiK5YmN5rK/5qih5Z6L6L+t5Luj
-77yM5LiU5Zyo56e75Yqo5LqS6IGU572R55qE5ZWG5Lia5LiO55Sf5oCB6L65
-55WM5LiL5aSE5aSE5Y+X6ZmQ77yb56ys5LiJ5pa556e75YqoIEFnZW50IOaI
-luaQrOi/myBMaW51eCDlrrnlmajnmoTmoYzpnaIgQWdlbnQg6Jm96IO96LCD
-5pel5Y6G562J6YCa55So5p2D6ZmQ5o6l5Y+j77yM5Y205Zuw5Zyo5bqU55So
-5rKZ55uS6YeM77yM5b6I6Zq+5rex5YWlIEFuZHJvaWQg57O757uf5bqV5bGC
-44CCKipFdGEqKiDnlKggS290bGluIOaehOW7uuS6huS4gOWllyAqKkFuZHJv
-aWQg5Y6f55SfIEhhcm5lc3MqKu+8jOeLrOeri+WunueOsCBgQWdlbnQgUnVu
-dGltZWAg5LiOIGBBZ2VudCBMb29wYO+8jOebtOaOpeiwg+eUqCBBbmRyb2lk
-IOezu+e7n+acjeWKoeOAgWBBcHBGdW5jdGlvbnNgIOS4juezu+e7n+WGhee9
-ruW6lOeUqO+8iOmXuemSn+OAgeS+v+etvuOAgeaXpeWOhuetie+8ieWOn+eU
-n+aOpeWPo++8jOaUr+aMgeWcqOS7u+aEj+eVjOmdoumVv+aMieeUtea6kOmU
-ruWUpOi1t+OAgee7k+WQiOWxj+W5leWGheWuuemXruetlOaIluWPkei1t+S7
-u+WKoe+8jOW5tumAmui/hyAqKkdVSSBBZ2VudCoqIOWcqOS4u+Wxj+aIlioq
-5ZCO5Y+w6Jma5ouf5bGPKirkuK3ot6jlupTnlKjoh6rliqjmiafooYzjgIIK
-CumZpOatpOS5i+Wklu+8jOaJi+acuuacrOi6q+WwseaYr+WkqeeEtueahCoq
-6ZqP6LqrIFBlcnNvbmFsIEFnZW50KirjgILml6XluLjnmoTpgJrnn6XjgIHn
-n63kv6HjgIHnm7jlhozkuI7ml6XnqIvpg73msonmt4DlnKjmnKzmnLrvvIxF
-dGEg5oqK6L+Z5Lqb5Liq5Lq65LiK5LiL5paH6L+e5ZCM5pys5py66ZW/5pyf
-6K6w5b+G5LiA5bm25byA5pS+57uZ5L2g6YCJ5oup55qE5qih5Z6L77yb5Zyo
-ICoqQ29sb3JPUyAvIEh5cGVyT1MqKiDorr7lpIfkuIrov5jlgZrkuobkuJPp
-l6jnmoTns7vnu5/nuqfpgILphY3vvIzmlK/mjIHlsIbplb/mjInnlLXmupDp
-lK7mlLnnu5HkuLrllKTotbcgRXRhIOaIliBHZW1pbmnjgIHop6PplIEgR29v
-Z2xlIOS4gOWciOWNs+aQnO+8jOW5tuWcqCBDb2xvck9TIOS4iuaOpeWFpSoq
-5bCP5biD6K6w5b+GKirkuI4qKuezu+e7n+aVsOaNruiBmuWQiOacjeWKoe+8
-iERNUO+8iSoq77yM5oyJ6ZyA5qOA57Si5LiA6ZSu6Zeq6K6w5pS26JeP5Lul
-5Y+K57O757uf6Leo5bqU55So5rGH5oC755qE6LSm5Y2V44CB5py656Wo6KGM
-56iL5LiO5b+r6YCS5aSW5Y2W6K6w5b2V44CCCgroh6rlpIcgKipBUEkgS2V5
-77yIQllPS++8iSoqIOWNs+WPr+S9v+eUqOOAguWFvOWuuSAqKkFuZHJvaWQg
-MTQrKiog5ZCE5ZOB54mM6K6+5aSH77yM5Z+656GA5Yqf6IO95YWNIFJvb3Tv
-vJtSb290IOS4jiBMU1Bvc2VkIOaMiemcgOino+mUgea3seWxguS4quS6uuS4
-iuS4i+aWh+S4juezu+e7n+e6p+WinuW8uuOAggoKW+S4i+i9vSBBUEtdKGh0
-dHBzOi8vZ2l0aHViLmNvbS9NYW5naS0xMS9FdGEvcmVsZWFzZXMpIMK3IFvn
-lYzpnaLpooTop4hdKCPnlYzpnaLpooTop4gpIMK3IFvnibnmgKddKCPnibnm
-gKcpIMK3IFvmnYPpmZDliIblsYJdKCPmnYPpmZDkuI7orr7lpIfmlK/mjIEp
-IMK3IFvlv6vpgJ/lvIDlp4tdKCPlv6vpgJ/lvIDlp4spIMK3IFvkuLrku4Dk
-uYjlgZogRXRhXShkb2NzL1dIWV9FVEEubWQpCgojIyDnlYzpnaLpooTop4gK
-Cjx0YWJsZT4KICA8dHI+CiAgICA8dGggd2lkdGg9IjMzJSI+PHN1Yj7ljp/n
-lJ/nlLXmupDplK7llKTphpI8L3N1Yj48L3RoPgogICAgPHRoIHdpZHRoPSIz
-MyUiPjxzdWI+5ZCO5Y+w6Jma5ouf5bGP6L+Q6KGMPC9zdWI+PC90aD4KICAg
-IDx0aCB3aWR0aD0iMzMlIj48c3ViPuiZmuaLn+Wxj+WunuaXtumihOiniOS4
-juaOpeeuoTwvc3ViPjwvdGg+CiAgPC90cj4KICA8dHI+CiAgICA8dGQgd2lk
-dGg9IjMzJSIgYWxpZ249ImNlbnRlciI+PGltZyBzcmM9ImRvY3MvU2NyZWVu
-c2hvdHMvYXNzaXN0YW50X3dha2UuanBnIiBhbHQ9IuWOn+eUn+eUtea6kOmU
-ruWUpOmGkiI+PC90ZD4KICAgIDx0ZCB3aWR0aD0iMzMlIiBhbGlnbj0iY2Vu
-dGVyIj48aW1nIHNyYz0iZG9jcy9TY3JlZW5zaG90cy92aXJ0dWFsX2Rpc3Bs
-YXlfY2Fwc3VsZS5qcGciIGFsdD0i5ZCO5Y+w6Jma5ouf5bGP6L+Q6KGMIj48
-L3RkPgogICAgPHRkIHdpZHRoPSIzMyUiIGFsaWduPSJjZW50ZXIiPjxpbWcg
-c3JjPSJkb2NzL1NjcmVlbnNob3RzL3ZpcnR1YWxfZGlzcGxheV9wcmV2aWV3
-LmpwZyIgYWx0PSLomZrmi5/lsY/lrp7ml7bpooTop4jkuI7mjqXnrqEiPjwv
-dGQ+CiAgPC90cj4KICA8dHI+CiAgICA8dGggd2lkdGg9IjMzJSI+PHN1Yj7m
-nKzmnLrmlbDmja7kuI7lsI/luIPorrDlv4Y8L3N1Yj48L3RoPgogICAgPHRo
-IHdpZHRoPSIzMyUiPjxzdWI+QXBwJiM4MjAzO0Z1bmN0aW9ucyDosIPnlKjk
-uInmlrkgQVBJPC9zdWI+PC90aD4KICAgIDx0aCB3aWR0aD0iMzMlIj48c3Vi
-PuaJi+acuuerryBWaWJlIENvZGluZzwvc3ViPjwvdGg+CiAgPC90cj4KICA8
-dHI+CiAgICA8dGQgd2lkdGg9IjMzJSIgYWxpZ249ImNlbnRlciI+PGltZyBz
-cmM9ImRvY3MvU2NyZWVuc2hvdHMvcGVyc29uYWxfY29udGV4dC5qcGciIGFs
-dD0i5pys5py65pWw5o2u5LiO5bCP5biD6K6w5b+GIj48L3RkPgogICAgPHRk
-IHdpZHRoPSIzMyUiIGFsaWduPSJjZW50ZXIiPjxpbWcgc3JjPSJkb2NzL1Nj
-cmVlbnNob3RzL2FwcGZ1bmN0aW9ucy5qcGciIGFsdD0iQXBwRnVuY3Rpb25z
-IOiwg+eUqOS4ieaWuSBBUEkiPjwvdGQ+CiAgICA8dGQgd2lkdGg9IjMzJSIg
-YWxpZ249ImNlbnRlciI+PGltZyBzcmM9ImRvY3MvU2NyZWVuc2hvdHMvdmli
-ZV9jb2RpbmcuanBnIiBhbHQ9IuaJi+acuuerryBWaWJlIENvZGluZyI+PC90
-ZD4KICA8L3RyPgogIDx0cj4KICAgIDx0aCB3aWR0aD0iMzMlIj48c3ViPuin
-puaOpyBQVFkg57uI56uvPC9zdWI+PC90aD4KICAgIDx0aCB3aWR0aD0iMzMl
-Ij48c3ViPuinkuiJsuaJrua8lOS4juinkuiJsuWNoTwvc3ViPjwvdGg+CiAg
-ICA8dGggd2lkdGg9IjMzJSI+PHN1Yj7mjqXnrqHlsI/luIPvvIjljoblj7Lm
-vJTnpLrvvIk8L3N1Yj48L3RoPgogIDwvdHI+CiAgPHRyPgogICAgPHRkIHdp
-ZHRoPSIzMyUiIGFsaWduPSJjZW50ZXIiPjxpbWcgc3JjPSJkb2NzL1NjcmVl
-bnNob3RzL3Rlcm1pbmFsX3R1aS5qcGciIGFsdD0i6Kem5o6nIFBUWSDnu4jn
-q68iPjwvdGQ+CiAgICA8dGQgd2lkdGg9IjMzJSIgYWxpZ249ImNlbnRlciI+
-PGltZyBzcmM9ImRvY3MvU2NyZWVuc2hvdHMvY2hhcmFjdGVycy5qcGciIGFs
-dD0i6KeS6Imy5omu5ryU5LiO6KeS6Imy5Y2hIj48L3RkPgogICAgPHRkIHdp
-ZHRoPSIzMyUiIGFsaWduPSJjZW50ZXIiPjxpbWcgc3JjPSJkb2NzL1NjcmVl
-bnNob3RzL2NoYXRfYnJlZW5vX2FuYWx5c2lzLmpwZyIgYWx0PSLmjqXnrqHl
-sI/luIPvvIjljoblj7LmvJTnpLrvvIkiPjwvdGQ+CiAgPC90cj4KPC90YWJs
-ZT4KCiMjIOeJueaApwoKIyMjIOS4quS6uuS4iuS4i+aWh+S4juS4u+WKqOiu
-sOW/hgoKLSDmjInpnIDmo4DntKLpgJrnn6XjgIHml6XnqIvjgIHkvY3nva7j
-gIHnn63kv6Hpqozor4HnoIHjgIHpgJror53jgIHliarotLTmnb/jgIHlvZXp
-n7PkuI7lgaXlurfmlbDmja7vvIzmlK/mjIHmnKzmnLrnm7jlhozkuI7ogYrl
-pKnlm77niYfnmoQgT0NSIOWPiueUu+mdouaQnOWbvuOAggotIENvbG9yT1Mg
-5LiK5o6l5YWlKirlsI/luIPorrDlv4YqKuS4jioq57O757uf5pWw5o2u6IGa
-5ZCI5pyN5Yqh77yIRE1Q77yJKirvvIzlj6/mo4DntKLlsI/nuqLkuabjgIHm
-ipbpn7PjgIFCIOermeeahOS4gOmUrumXquiusOS4juaUtuiXj+aRmOimge+8
-jOS7peWPiuW6leWxguaxh+aAu+eahOi0puWNleaUtuaUr+OAgei9puelqOac
-uuelqOOAgeW/q+mAkuWkluWNluOAgeS+v+etvuS4juaUtuiXj+WcsOeCueOA
-ggotIOacrOWcsOe7tOaKpCBgRk9DVVMubWRg44CBYE1FTU9SWS5tZGDjgIFg
-UkFQUE9SVC5tZGAg5LiJ5Lu96YCP5piO5Y+v57yW6L6R55qE6K6w5b+G5paH
-5qGj77yM5ZCO5Y+w6Ieq5Yqo5qKz55CG6L+R5pyf6YCa55+l44CB5pel56iL
-5LiO57O757uf6K6w5b+G77yM5pyJ5paw6L+b5bGV5pe25Li75Yqo5o+Q6YaS
-44CCCgojIyMg57O757uf5YWl5Y+j44CB5Y6f55Sf5o6l5Y+j5LiOIEdVSSBB
-Z2VudAoKLSDorr7kuLrns7vnu5/pu5jorqTmlbDlrZfliqnnkIblkI7vvIzk
-u7vmhI/nlYzpnaLplb/mjInnlLXmupDplK7ljbPlj6/llKTotbfvvIznu5Pl
-kIjlvZPliY3lsY/luZXlhoXlrrnpl67nrZTvvIzmiJbnm7TmjqXlj5Hotbfm
-nKzmnLrkuI7ot6jlupTnlKjku7vliqHvvIjnlLHml6nmnJ8gWHBvc2VkIOaO
-peeuoeWwj+W4g+S4jui2hee6p+Wwj+eIsea8lOi/m+iAjOadpe+8ie+8m+mA
-gumFjSBBbmRyb2lkIDE2KyBgTGl2ZSBVcGRhdGVzYO+8iOa1geS9k+S6kSAv
-IOi2hee6p+Wym++8ieS4juWkmuW8leaTjuivremfs+i+k+WFpeaSreaKpeOA
-ggotIOS8mOWFiOiwg+eUqCBBbmRyb2lkIOezu+e7nyBBUEkg5LiO5YaF572u
-5bqU55So5o6l5Y+j5pON5L2c5pel5Y6G44CB6Ze56ZKf44CB5L6/562+44CB
-57O757uf5byA5YWz5LiO5bqU55So5Ya757uT77yM5bm25Y+v6YCa6L+HIEFu
-ZHJvaWQgMTYrIGBBcHBGdW5jdGlvbnNgIOWPkeeOsOWSjOiwg+eUqOesrOS4
-ieaWueW6lOeUqOW8gOaUvueahOaOpeWPo+OAggotIOe7k+WQiOaXoOmanOei
-jeS4juWOn+WbvuinhuinieeahCAqKkdVSSBBZ2VudCoqIOaXouWPr+WcqOS4
-u+Wxj+i3qOW6lOeUqOiHquWKqOaJp+ihjOS7u+WKoe+8jOS5n+WPr+WcqCBS
-b290IOaIliBMU1Bvc2VkIOS4i+m7mOiupOi9rOWFpSoq5ZCO5Y+w5Y+X5L+h
-5Lu76Jma5ouf5bGPKirpnZnpu5jov5DooYzvvIzpgJrov4fkvqfovrnno4Hl
-kLjmta7nqpflrp7ml7bpooTop4jvvIzliLDmlLbpk7blj7DmiJbnoa7orqTp
-obXkuIDplK7np7vkuqTkuLvlsY/jgIIKLSDpgILphY0gQ29sb3JPUyAvIEh5
-cGVyT1Mg55qEIExTUG9zZWQg5qih5Z2X5pSv5oyB5bCG6ZW/5oyJ55S15rqQ
-6ZSu5YiH5o2i5Li65ZSk6LW3IEV0YSDmiJYgR2VtaW5p77yI6Ziy5q2i6buY
-6K6k5Yqp55CG6KKr57O757uf6YeN572u77yJ44CB5peg6Zqc56KN5ZCO5Y+w
-6Ziy5p2A5L+d5oqk5LiO6Kej6ZSBIEdvb2dsZSDkuIDlnIjljbPmkJzjgIIK
-CiMjIyBBZ2VudCBSdW50aW1lIOS4juenu+WKqOe7iOerrwoKLSDku7vliqHo
-v5DooYzkuK3lj6/mjpLpmJ/mtojmga/jgIFgU3RlZXJgIOWunuaXtuaPkuiv
-neaIluS7juS7u+aEj+iKgueCueaLieWHuuWvueivneWIhuaUr++8m+i+k+WF
-peahhuaPkOS+myBgL2Ag5pac5p2g5ZG95Luk5LiOIGBAYCDlvJXnlKjooaXl
-hajvvIjpobnnm67mlofku7bjgIHljoblj7LkvJror53jgIFNQ1DjgIHorrDl
-v4bmlofmoaPvvInjgIIKLSDlj6/lubbooYzmtL7lj5HpmpTnprvkuIrkuIvm
-lofnmoQgYFN1YmFnZW50YO+8iOWPquivu+aymeeuseOAgeWkjeeUqOeItuS8
-muivnSBgUHJvbXB0IENhY2hlYCDnmoQgYGZvcmtgIOa0vueUn++8ie+8jOaI
-lumFjee9ruWNleasoeOAgeWRqOacn+S4jiBDcm9uIOWumuaXtuS7u+WKoeOA
-ggotIOaPkOS+myBBbHBpbmUgLyBEZWJpYW4gTGludXgg546v5aKD77yI5YWN
-IFJvb3QgYFBSb290YCAvIFJvb3QgYHN1IC1tbWAgYGNocm9vdGDvvIzoh6rl
-iqjot5/pmo/pobnnm67nm67lvZXvvIzmlK/mjIHkuIDplK7lronoo4UgYHV2
-YOOAgU5vZGUuanPjgIFPcGVuU1NIIOS4jiBBUEsg6YCG5ZCR5bel5YW36ZO+
-77yJ44CCCi0g6ZKI5a+556e75Yqo6Kem5o6n6YeN5YaZ55qE5Y6f55SfICoq
-UFRZIOe7iOerryoq5Y+v5Zyo5omL5py65LiK6L+Q6KGMIENsYXVkZSBDb2Rl
-44CBQ29kZXgg562JIFRVSe+8jOmFjeWQiCBSb290IFNoZWxsIOeOsOWcuuaK
-kyBgbG9nY2F0YCDmjpLplJnmiJbnvJblhpnliLflhaUgTWFnaXNrIOaooeWd
-l+OAggoKIyMjIOaooeWei+OAgeWPjOWQkSBNQ1Ag5LiO5omp5bGVCgotIOWF
-vOWuuSBPcGVuQUnvvIhgUmVzcG9uc2VzYCAvIGBDaGF0IENvbXBsZXRpb25z
-YO+8ieOAgUFudGhyb3BpY+OAgUdlbWluae+8iOWQqyBWZXJ0ZXggQUnvvInl
-jY/orq7vvIzlhoXnva4gMTUg5a625pyN5Yqh5ZWG77yM5pSv5oyBIGBtb2Rl
-bHMuZGV2YCDlr7zlhaXjgIHmnKzmnLogTWFncGllIOe9keWFs+S4jiBDb2Rl
-eCAvIEdyb2sg6K6i6ZiF55m75b2V44CCCi0g5Y+v5LuOIEdpdEh1YiAvIFpJ
-UCDlronoo4UgYFNraWxsc2DvvJvml6Log73ov57mjqXov5znqIsgYFN0cmVh
-bWFibGUgSFRUUGAgTUNQ77yI5ZCrIE9BdXRoIDIuMe+8ie+8jOS5n+iDveWc
-qOacrOacuuaIluWxgOWfn+e9keW8gOWQryAqKmBIVFRQIE1DUCBTZXJ2ZXJg
-KirvvIhUb2tlbiDpibTmnYPkuI7pgJrnn6Xnoa7orqTvvInvvIzmiormiYvm
-nLrkuKrkurrkuIrkuIvmlofkuI7lt6XlhbflvIDmlL7nu5nnlLXohJHkuIrn
-moQgQ2xhdWRlIENvZGXjgIFDb2RleOOAggotIOaPkOS+m+WPr+aOpeeuoeea
-hOWGhee9rua1j+iniOWZqOS4jiA2IOa4oOmBk+aWh+eUn+WbviAvIOaUueWb
-vu+8m+WFvOWuuemFkummhu+8iFNpbGx5VGF2ZXJu77yJ6KeS6Imy5Y2h5LiO
-5LiW55WM5Lmm77yM6KeS6Imy5Lya6K+d5ZCM5qC35Y+v6K+75Y+W5Liq5Lq6
-5LiK5LiL5paH5bm26LCD55So5omL5py65bel5YW344CCCi0g5a6i5oi356uv
-5Z+65LqOIE1pdWl4IOaehOW7uu+8jOaUr+aMgeWOn+eUnyBMYVRlWCDlhazl
-vI/muLLmn5PkuI7nroDjgIHnuYHjgIHoi7HkuInor63nlYzpnaLjgIIKCiMj
-IOadg+mZkOS4juiuvuWkh+aUr+aMgQoK5ZCO5Lik5bGC5LuF5YiX5Ye655u4
-5a+55LiK5LiA5bGCKirmlrDlop4qKueahOiDveWKm++8mgoKfCDnjq/looMg
-fCDmnaHku7YgfCDlj6/nlKggLyDmlrDlop7og73lipsgfAp8IC0tLSB8IC0t
-LSB8IC0tLSB8CnwgKirmma7pgJrorr7lpIfvvIjlhY0gUm9vdO+8iSoqIHwg
-QW5kcm9pZCAxNCvvvIhBUk02NO+8ie+8jOaMiemcgOaOiOS6iOW4uOinhOad
-g+mZkOS4juaXoOmanOeijSB8IOaooeWei+WvueivneS4juWujOaVtCBBZ2Vu
-dCBMb29w44CB5Li75Yqo6K6w5b+G44CBU2tpbGxzIOS4juWPjOWQkSBNQ1Dj
-gIFTdWJhZ2VudCDkuI7lrprml7bku7vliqHvvJvphZLppobop5LoibLjgIFB
-SSDnlJ/lm77jgIHlhoXnva7mtY/op4jlmajjgIHmma7pgJrnu4jnq6/kuI4g
-UFJvb3QgTGludXjvvJvml6XljoYgLyDpgJrnn6UgLyDkvY3nva4gLyDlupTn
-lKjkvb/nlKjnu5/orqHjgIHkuLvlsY8gR1VJIEFnZW5044CB5Y6f55Sf6buY
-6K6k5pWw5a2X5Yqp55CGIHwKfCAqKlJvb3Qg6K6+5aSHKiogfCDmjojkuogg
-Um9vdCDmnYPpmZDvvIhNYWdpc2sgLyBLZXJuZWxTVe+8iSB8IOWQjuWPsOWP
-l+S/oeS7u+iZmuaLn+Wxj+mdmem7mOi/kOihjO+8m2BzdSAtbW1gIGNocm9v
-dCBMaW51eCDkuI4gUm9vdCBTaGVsbO+8m+ezu+e7n+W8gOWFs+OAgeW6lOeU
-qOWGu+e7k+S4juezu+e7n+WGhee9ruW6lOeUqOaOpeWPo++8iOmXuemSnyAv
-IOiuoeaXtuWZqCAvIOS+v+etvu+8ie+8m+efreS/oemqjOivgeeggeOAgemA
-muivneOAgeWBpeW6t+axh+aAu++8jOS7peWPiuebuOWGjOaQnOWbvuOAgeW9
-lemfs+S4juiBiuWkqeWbvueJh+ivu+WPlu+8m0NvbG9yT1Mg57O757uf5pWw
-5o2u6IGa5ZCI5pyN5Yqh77yIRE1Q77yJ5qOA57Si5LiO5pyq5Yqg5a+G5bCP
-5biD6K6w5b+G5b+r54Wn5p+l6K+iIHwKfCAqKkxTUG9zZWQgKyDpgILphY0g
-Uk9NKiogfCDlnKggTFNQb3NlZCDmv4DmtLvmqKHlnZflubbli77pgInlr7nl
-upTkvZznlKjln5/lkI7ph43lkK8gfCDlkI7lj7DomZrmi5/lsY/lop7lvLrv
-vJvml6Dpmpznoo3mnI3liqHlkI7lj7DpmLLmnYDkv53miqTvvJtDb2xvck9T
-IC8gSHlwZXJPUyDplb/mjInnlLXmupDplK7llKTotbcgRXRhIOaIliBHZW1p
-bmnvvIjpmLLpu5jorqTliqnnkIbph43nva7vvInvvJvop6PplIEgR29vZ2xl
-IOS4gOWciOWNs+aQnO+8iOaJi+WKv+adoemVv+aMiSAvIOWPjOaMh+ivhuWx
-j++8ie+8m0NvbG9yT1Mg5bCP5biD6K6w5b+G5Yqg5a+G5pWw5o2u5bqT6L+b
-56iL5YaF55u06L+eIHwKCiMjIOW/q+mAn+W8gOWniwoKMS4g5LuOIFtSZWxl
-YXNlc10oaHR0cHM6Ly9naXRodWIuY29tL01hbmdpLTExL0V0YS9yZWxlYXNl
-cykg5LiL6L295a6J6KOFIEFQS++8jOWcqOOAjOaooeWei+aPkOS+m+WVhuOA
-jeS4remFjee9ruW5tua3u+WKoOaooeWei+OAggoyLiDlnKjjgIzmnYPpmZDn
-rqHnkIbjgI3miJbns7vnu5/orr7nva7kuK3mjInpnIDmjojmnYPvvIzlubbl
-vIDlkK/oh6rlkK/liqjkuI7lkI7lj7DplIHlrprjgIIKMy4g77yI5Y+v6YCJ
-77yJ6L+b5YWl44CMTGludXgg5bel5YW3546v5aKD44CN5a6J6KOF5Y+R6KGM
-54mI5LiO5bi455So5bel5YW344CCCjQuIO+8iOWPr+mAie+8jFJvb3QgLyBM
-U1Bvc2VkIOiuvuWkh++8ieaOiOS6iCBFdGEgUm9vdCDmnYPpmZDvvIzlubbl
-nKggTFNQb3NlZCDnrqHnkIblmajkuK3mv4DmtLsgRXRhIOaooeWdl+OAgeWL
-vumAieWvueW6lOS9nOeUqOWfn+WQjumHjeWQr+aJi+acuuOAggoKPiAqKuma
-kOengeaPkOekuioq77ya5Lu75Yqh5omA6ZyA55qE5LiK5LiL5paH44CB5Zu+
-54mH5LiO5bel5YW357uT5p6c5Lya5Y+R6YCB6Iez5L2g6YWN572u55qE5qih
-5Z6L5pyN5Yqh77yb5a+56K+d6K6w5b2V5LiO5bel5YW35LiK5LiL5paH5LuF
-5L+d5a2Y5Zyo5pys5py65bqU55So56eB5pyJ5pWw5o2u5bqT5Lit77yM5Y+v
-6ZqP5pe25a+85Ye65a+56K+d5oiW5pW05bqT5aSH5Lu96L+B56e744CCCgoj
-IyDmm7TlpJrmlofmoaMKCi0gW+S4uuS7gOS5iOWBmiBFdGFdKGRvY3MvV0hZ
-X0VUQS5tZCnvvJrpobnnm67liJ3oobfjgIHmiYvmnLogQUkg55Sf5oCB6KeC
-5a+f5LiOIEFnZW50aWMgT1Mg5bGV5pybCi0gW+e7iOerr+WOn+eUn+e7hOS7
-tl0oZG9jcy9URVJNSU5BTF9OQVRJVkUubWQp77yaUFRZIOS4jiBQUm9vdCDl
-jp/nlJ/nu4Tku7bmnoTlu7rmlrnlvI8KLSBb56ys5LiJ5pa55aOw5piOXShk
-b2NzL1RISVJEX1BBUlRZX05PVElDRVMubWQp77ya56ys5LiJ5pa557uE5Lu2
-44CB5a2X5L2T44CB5Zu+5qCH5LiO5byA5rqQ6K645Y+v6K+BCgojIyDotZ7o
-tY/mlK/mjIEKCuaXpeW4uOW8gOWPkee7tOaKpOeahCBUb2tlbiDmiJDmnKzo
-voPpq5jvvIzlpoLmnpwgRXRhIOWvueS9oOacieW4ruWKqe+8jOasoui/juaJ
-q+eggei1nui1j+OAggoKPGltZyBzcmM9ImRvY3MvU2NyZWVuc2hvdHMvZG9u
-YXRlX3dlY2hhdC5wbmciIGFsdD0i5b6u5L+h6LWe6LWP56CBIiB3aWR0aD0i
-MjQwIj4KCiMjIFN0YXIgSGlzdG9yeQoKPHAgYWxpZ249ImNlbnRlciI+CiAg
-PGEgaHJlZj0iaHR0cHM6Ly93d3cuc3Rhci1oaXN0b3J5LmNvbS8jTWFuZ2kt
-MTEvRXRhJmFtcDtEYXRlIj4KICAgIDxwaWN0dXJlPgogICAgICA8c291cmNl
-IG1lZGlhPSIocHJlZmVycy1jb2xvci1zY2hlbWU6IGRhcmspIiBzcmNzZXQ9
-Imh0dHBzOi8vYXBpLnN0YXItaGlzdG9yeS5jb20vc3ZnP3JlcG9zPU1hbmdp
-LTExL0V0YSZhbXA7dHlwZT1EYXRlJmFtcDt0aGVtZT1kYXJrIj4KICAgICAg
-PGltZyBzcmM9Imh0dHBzOi8vYXBpLnN0YXItaGlzdG9yeS5jb20vc3ZnP3Jl
-cG9zPU1hbmdpLTExL0V0YSZhbXA7dHlwZT1EYXRlIiBhbHQ9IkV0YSBTdGFy
-IEhpc3RvcnkiIHdpZHRoPSI4MDAiPgogICAgPC9waWN0dXJlPgogIDwvYT4K
-PC9wPgoKIyMg5Y+C6ICD5LiO6Ie06LCiCgotIFtQaSBDb2RpbmcgQWdlbnRd
-KGh0dHBzOi8vZ2l0aHViLmNvbS9lYXJlbmRpbC13b3Jrcy9waSnvvJpFdGEg
-QWdlbnQgUnVudGltZSDnmoTmoLjlv4Plj4LogIPvvIzljIXmi6wgQWdlbnQg
-TG9vcOOAgVRvb2wgQ2FsbGluZ+OAgXN0ZWVyaW5nIOS4jiB0cmFuc2NyaXB0
-IOeKtuaAgeeuoeeQhuOAggotIFtPbW5pQm90XShodHRwczovL2dpdGh1Yi5j
-b20vb21uaW1pbmQtYWkvT21uaUJvdCnvvJrpobnnm67ml6nmnJ8gR1VJIEFn
-ZW50IOeahOWPguiAg+OAggotIFtsaWJ4cG9zZWQgQVBJXShodHRwczovL2dp
-dGh1Yi5jb20vbGlieHBvc2VkL2FwaSnvvJrnjrDku6MgWHBvc2VkIEFQSeOA
-ggotIFtNaXVpeF0oaHR0cHM6Ly9naXRodWIuY29tL2NvbXBvc2UtbWl1aXgt
-dWkvbWl1aXgp77yaVUkg57uE5Lu25bqT44CCCgojIyDorrjlj6/or4EKCkNv
-cHlyaWdodCDCqSAyMDI2IFvom67lkIkgKE1hbmdpLTExKV0oaHR0cHM6Ly9n
-aXRodWIuY29tL01hbmdpLTExKQoK5pys6aG555uu5Z+65LqOIEdQTC0zLjAg
-5byA5rqQ77yM6K+m5oOF6K+35Y+C6ZiFIFtMSUNFTlNFXShMSUNFTlNFKeOA
-ggoKPHN1Yj7npL7ljLrvvJo8YSBocmVmPSJodHRwczovL2xpbnV4LmRvIj5M
-SU5VWCBETzwvYT48L3N1Yj4K
+# Eta
+
+**简体中文** | [English](README_EN.md)
+
+[![GitHub Stars](https://img.shields.io/github/stars/24kshare/Eta?logo=github&label=Stars&color=1677FF)](https://github.com/24kshare/Eta/stargazers)
+[![GitHub Releases 累计下载量](https://img.shields.io/github/downloads/24kshare/Eta/total?logo=github&label=Downloads&color=1677FF)](https://github.com/24kshare/Eta/releases)
+![minSdk 29](https://img.shields.io/badge/minSdk-29-3DDC84?logo=android&logoColor=white)
+![ColorOS & HyperOS](https://img.shields.io/badge/ROM%20Integrations-ColorOS%20%26%20HyperOS-1677FF)
+[![GPL-3.0 License](https://img.shields.io/github/license/24kshare/Eta?color=1677FF)](LICENSE)
+
+<a href="https://trendshift.io/repositories/116433"><img src="https://trendshift.io/api/badge/trendshift/repositories/116433/daily?language=Kotlin" alt="Eta · Trendshift Kotlin 日榜" width="250" height="55"></a>
+
+前提说明：本项目基于上游项目 https://github.com/Mangi-11/Eta 修改，增加向下兼容到Android 10。上游不支持旧版本Android是因为有些功能确实在低版本无法使用，因此上游一刀切直接把版本限制到Android 14。本项目的做法是直接删除或者变灰，禁用不支持的功能，降低版本限制，并提示相关功能需要的Android版本。禁用的相关功能在设置里的“系统兼容性”上可以查看。因此本项目只是精简，不是修复，并且全部用AI修改，可能会有部分功能有问题，请自行使用AI修复。为了数据的传续，采用了和原项目相同的包名，需要核心破解覆盖安装。
+
+以下为原项目说明：
+
+**大模型时代的 AI 助手，也是 Android 原生 Harness。**
+
+手机预装助手握有系统入口与本机记忆库，但绑定自家模型、难以跟上前沿模型迭代，且在移动互联网的商业与生态边界下处处受限；第三方移动 Agent 或搬进 Linux 容器的桌面 Agent 虽能调日历等通用权限接口，却困在应用沙盒里，很难深入 Android 系统底层。**Eta** 用 Kotlin 构建了一套 **Android 原生 Harness**，独立实现 `Agent Runtime` 与 `Agent Loop`，直接调用 Android 系统服务、`AppFunctions` 与系统内置应用（闹钟、便签、日历等）原生接口，支持在任意界面长按电源键唤起、结合屏幕内容问答或发起任务，并通过 **GUI Agent** 在主屏或**后台虚拟屏**中跨应用自动执行。
+
+除此之外，手机本身就是天然的**随身 Personal Agent**。日常的通知、短信、相册与日程都沉淀在本机，Eta 把这些个人上下文连同本机长期记忆一并开放给你选择的模型；在 **ColorOS / HyperOS** 设备上还做了专门的系统级适配，支持将长按电源键改绑为唤起 Eta 或 Gemini、解锁 Google 一圈即搜，并在 ColorOS 上接入**小布记忆**与**系统数据聚合服务（DMP）**，按需检索一键闪记收藏以及系统跨应用汇总的账单、机票行程与快递外卖记录。
+
+自备 **API Key（BYOK）** 即可使用。兼容 **Android 14+** 各品牌设备，基础功能免 Root；Root 与 LSPosed 按需解锁深层个人上下文与系统级增强。
+
+[下载 APK](https://github.com/Mangi-11/Eta/releases) · [界面预览](#界面预览) · [特性](#特性) · [权限分层](#权限与设备支持) · [快速开始](#快速开始) · [为什么做 Eta](docs/WHY_ETA.md)
+
+## 界面预览
+
+<table>
+  <tr>
+    <th width="33%"><sub>原生电源键唤醒</sub></th>
+    <th width="33%"><sub>后台虚拟屏运行</sub></th>
+    <th width="33%"><sub>虚拟屏实时预览与接管</sub></th>
+  </tr>
+  <tr>
+    <td width="33%" align="center"><img src="docs/Screenshots/assistant_wake.jpg" alt="原生电源键唤醒"></td>
+    <td width="33%" align="center"><img src="docs/Screenshots/virtual_display_capsule.jpg" alt="后台虚拟屏运行"></td>
+    <td width="33%" align="center"><img src="docs/Screenshots/virtual_display_preview.jpg" alt="虚拟屏实时预览与接管"></td>
+  </tr>
+  <tr>
+    <th width="33%"><sub>本机数据与小布记忆</sub></th>
+    <th width="33%"><sub>App&#8203;Functions 调用三方 API</sub></th>
+    <th width="33%"><sub>手机端 Vibe Coding</sub></th>
+  </tr>
+  <tr>
+    <td width="33%" align="center"><img src="docs/Screenshots/personal_context.jpg" alt="本机数据与小布记忆"></td>
+    <td width="33%" align="center"><img src="docs/Screenshots/appfunctions.jpg" alt="AppFunctions 调用三方 API"></td>
+    <td width="33%" align="center"><img src="docs/Screenshots/vibe_coding.jpg" alt="手机端 Vibe Coding"></td>
+  </tr>
+  <tr>
+    <th width="33%"><sub>触控 PTY 终端</sub></th>
+    <th width="33%"><sub>角色扮演与角色卡</sub></th>
+    <th width="33%"><sub>接管小布（历史演示）</sub></th>
+  </tr>
+  <tr>
+    <td width="33%" align="center"><img src="docs/Screenshots/terminal_tui.jpg" alt="触控 PTY 终端"></td>
+    <td width="33%" align="center"><img src="docs/Screenshots/characters.jpg" alt="角色扮演与角色卡"></td>
+    <td width="33%" align="center"><img src="docs/Screenshots/chat_breeno_analysis.jpg" alt="接管小布（历史演示）"></td>
+  </tr>
+</table>
+
+## 特性
+
+### 个人上下文与主动记忆
+
+- 按需检索通知、日程、位置、短信验证码、通话、剪贴板、录音与健康数据，支持本机相册与聊天图片的 OCR 及画面搜图。
+- ColorOS 上接入**小布记忆**与**系统数据聚合服务（DMP）**，可检索小红书、抖音、B 站的一键闪记与收藏摘要，以及底层汇总的账单收支、车票机票、快递外卖、便签与收藏地点。
+- 本地维护 `FOCUS.md`、`MEMORY.md`、`RAPPORT.md` 三份透明可编辑的记忆文档，后台自动梳理近期通知、日程与系统记忆，有新进展时主动提醒。
+
+### 系统入口、原生接口与 GUI Agent
+
+- 设为系统默认数字助理后，任意界面长按电源键即可唤起，结合当前屏幕内容问答，或直接发起本机与跨应用任务（由早期 Xposed 接管小布与超级小爱演进而来）；适配 Android 16+ `Live Updates`（流体云 / 超级岛）与多引擎语音输入播报。
+- 优先调用 Android 系统 API 与内置应用接口操作日历、闹钟、便签、系统开关与应用冻结，并可通过 Android 16+ `AppFunctions` 发现和调用第三方应用开放的接口。
+- 结合无障碍与原图视觉的 **GUI Agent** 既可在主屏跨应用自动执行任务，也可在 Root 或 LSPosed 下默认转入**后台受信任虚拟屏**静默运行，通过侧边磁吸浮窗实时预览，到收银台或确认页一键移交主屏。
+- 适配 ColorOS / HyperOS 的 LSPosed 模块支持将长按电源键切换为唤起 Eta 或 Gemini（防止默认助理被系统重置）、无障碍后台防杀保护与解锁 Google 一圈即搜。
+
+### Agent Runtime 与移动终端
+
+- 任务运行中可排队消息、`Steer` 实时插话或从任意节点拉出对话分支；输入框提供 `/` 斜杠命令与 `@` 引用补全（项目文件、历史会话、MCP、记忆文档）。
+- 可并行派发隔离上下文的 `Subagent`（只读沙箱、复用父会话 `Prompt Cache` 的 `fork` 派生），或配置单次、周期与 Cron 定时任务。
+- 提供 Alpine / Debian Linux 环境（免 Root `PRoot` / Root `su -mm` `chroot`，自动跟随项目目录，支持一键安装 `uv`、Node.js、OpenSSH 与 APK 逆向工具链）。
+- 针对移动触控重写的原生 **PTY 终端**可在手机上运行 Claude Code、Codex 等 TUI，配合 Root Shell 现场抓 `logcat` 排错或编写刷入 Magisk 模块。
+
+### 模型、双向 MCP 与扩展
+
+- 兼容 OpenAI（`Responses` / `Chat Completions`）、Anthropic、Gemini（含 Vertex AI）协议，内置 15 家服务商，支持 `models.dev` 导入、本机 Magpie 网关与 Codex / Grok 订阅登录。
+- 可从 GitHub / ZIP 安装 `Skills`；既能连接远程 `Streamable HTTP` MCP（含 OAuth 2.1），也能在本机或局域网开启 **`HTTP MCP Server`**（Token 鉴权与通知确认），把手机个人上下文与工具开放给电脑上的 Claude Code、Codex。
+- 提供可接管的内置浏览器与 6 渠道文生图 / 改图；兼容酒馆（SillyTavern）角色卡与世界书，角色会话同样可读取个人上下文并调用手机工具。
+- 客户端基于 Miuix 构建，支持原生 LaTeX 公式渲染与简、繁、英三语界面。
+
+## 权限与设备支持
+
+后两层仅列出相对上一层**新增**的能力：
+
+| 环境 | 条件 | 可用 / 新增能力 |
+| --- | --- | --- |
+| **普通设备（免 Root）** | Android 14+（ARM64），按需授予常规权限与无障碍 | 模型对话与完整 Agent Loop、主动记忆、Skills 与双向 MCP、Subagent 与定时任务；酒馆角色、AI 生图、内置浏览器、普通终端与 PRoot Linux；日历 / 通知 / 位置 / 应用使用统计、主屏 GUI Agent、原生默认数字助理 |
+| **Root 设备** | 授予 Root 权限（Magisk / KernelSU） | 后台受信任虚拟屏静默运行；`su -mm` chroot Linux 与 Root Shell；系统开关、应用冻结与系统内置应用接口（闹钟 / 计时器 / 便签）；短信验证码、通话、健康汇总，以及相册搜图、录音与聊天图片读取；ColorOS 系统数据聚合服务（DMP）检索与未加密小布记忆快照查询 |
+| **LSPosed + 适配 ROM** | 在 LSPosed 激活模块并勾选对应作用域后重启 | 后台虚拟屏增强；无障碍服务后台防杀保护；ColorOS / HyperOS 长按电源键唤起 Eta 或 Gemini（防默认助理重置）；解锁 Google 一圈即搜（手势条长按 / 双指识屏）；ColorOS 小布记忆加密数据库进程内直连 |
+
+## 快速开始
+
+1. 从 [Releases](https://github.com/Mangi-11/Eta/releases) 下载安装 APK，在「模型提供商」中配置并添加模型。
+2. 在「权限管理」或系统设置中按需授权，并开启自启动与后台锁定。
+3. （可选）进入「Linux 工具环境」安装发行版与常用工具。
+4. （可选，Root / LSPosed 设备）授予 Eta Root 权限，并在 LSPosed 管理器中激活 Eta 模块、勾选对应作用域后重启手机。
+
+> **隐私提示**：任务所需的上下文、图片与工具结果会发送至你配置的模型服务；对话记录与工具上下文仅保存在本机应用私有数据库中，可随时导出对话或整库备份迁移。
+
+## 更多文档
+
+- [为什么做 Eta](docs/WHY_ETA.md)：项目初衷、手机 AI 生态观察与 Agentic OS 展望
+- [终端原生组件](docs/TERMINAL_NATIVE.md)：PTY 与 PRoot 原生组件构建方式
+- [第三方声明](docs/THIRD_PARTY_NOTICES.md)：第三方组件、字体、图标与开源许可证
+
+## 赞赏支持
+
+日常开发维护的 Token 成本较高，如果 Eta 对你有帮助，欢迎扫码赞赏。
+
+<img src="docs/Screenshots/donate_wechat.png" alt="微信赞赏码" width="240">
+
+## Star History
+
+<p align="center">
+  <a href="https://www.star-history.com/#Mangi-11/Eta&amp;Date">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Mangi-11/Eta&amp;type=Date&amp;theme=dark">
+      <img src="https://api.star-history.com/svg?repos=Mangi-11/Eta&amp;type=Date" alt="Eta Star History" width="800">
+    </picture>
+  </a>
+</p>
+
+## 参考与致谢
+
+- [Pi Coding Agent](https://github.com/earendil-works/pi)：Eta Agent Runtime 的核心参考，包括 Agent Loop、Tool Calling、steering 与 transcript 状态管理。
+- [OmniBot](https://github.com/omnimind-ai/OmniBot)：项目早期 GUI Agent 的参考。
+- [libxposed API](https://github.com/libxposed/api)：现代 Xposed API。
+- [Miuix](https://github.com/compose-miuix-ui/miuix)：UI 组件库。
+
+## 许可证
+
+Copyright © 2026 [蛮吉 (Mangi-11)](https://github.com/Mangi-11)
+
+本项目基于 GPL-3.0 开源，详情请参阅 [LICENSE](LICENSE)。
+
+<sub>社区：<a href="https://linux.do">LINUX DO</a></sub>
