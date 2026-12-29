@@ -19,16 +19,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout fork (holds patch and this workflow)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           path: fork
           fetch-depth: 0
 
       - name: Checkout upstream 4.0.3
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           repository: Mangi-11/Eta
-          ref: 114ef8bd
+          ref: 114ef8bd37534a30023d1cf698df48eb69abbb5a
           path: eta
           fetch-depth: 0
 
