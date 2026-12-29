@@ -41,13 +41,15 @@ jobs:
           cp ../fork/Eta-4.0.3-universal-compat.patch .
           mkdir -p .github/workflows
           cp ../fork/.github/workflows/apply-eta-compat.yml .github/workflows/
-          
+
+      # 复用你已有的 4 个通用 Secret 名，映射到项目读取的 ETA_RELEASE_* 环境变量，
+      # 无需改动 app/build.gradle.kts，也无需重命名你其他项目的 Secret。
       - name: Decode release keystore
         env:
-          KEYSTORE_BASE64: ${{ secrets.ETA_RELEASE_KEYSTORE_BASE64 }}
+          KEY_STORE: ${{ secrets.KEY_STORE }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/eta-release.jks"
+          if [ -n "$KEY_STORE" ]; then
+            echo "$KEY_STORE" | base64 -d > "$RUNNER_TEMP/eta-release.jks"
             echo "ETA_RELEASE_STORE_FILE=$RUNNER_TEMP/eta-release.jks" >> "$GITHUB_ENV"
           fi
 
@@ -55,9 +57,9 @@ jobs:
         if: env.ETA_RELEASE_STORE_FILE != ''
         working-directory: eta
         env:
-          ETA_RELEASE_STORE_PASSWORD: ${{ secrets.ETA_RELEASE_STORE_PASSWORD }}
-          ETA_RELEASE_KEY_ALIAS: ${{ secrets.ETA_RELEASE_KEY_ALIAS }}
-          ETA_RELEASE_KEY_PASSWORD: ${{ secrets.ETA_RELEASE_KEY_PASSWORD }}
+          ETA_RELEASE_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          ETA_RELEASE_KEY_ALIAS: ${{ secrets.ALIAS }}
+          ETA_RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew :app:assembleDebug
 
       - name: Commit and push to compat-universal
