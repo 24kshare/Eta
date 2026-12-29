@@ -11,10 +11,6 @@
 <a href="https://trendshift.io/repositories/116433"><img src="https://trendshift.io/api/badge/trendshift/repositories/116433/daily?language=Kotlin" alt="Eta · Trendshift Kotlin 日榜" width="250" height="55"></a>
 
 
-前提说明：本项目基于上游项目 https://github.com/Mangi-11/Eta 修改，增加向下兼容到Android 10。上游不支持旧版本Android是因为有些功能确实在低版本无法使用，因此上游一刀切直接把版本限制到Android 14。本项目的做法是直接删除或者变灰，禁用不支持的功能，降低版本限制，并提示相关功能需要的Android版本。禁用的相关功能在设置里的“系统兼容性”上可以查看。因此本项目只是精简，不是修复，并且全部用AI修改，可能会有部分功能有问题，请自行使用AI修复。为了数据的传续，采用了和原项目相同的包名，需要核心破解覆盖安装。
-
-以下为原项目说明：
-
 **大模型时代的 AI 助手，也是 Android 原生 Harness。**
 
 手机预装助手握有系统入口与本机记忆库，但绑定自家模型、难以跟上前沿模型迭代，且在移动互联网的商业与生态边界下处处受限；第三方移动 Agent 或搬进 Linux 容器的桌面 Agent 虽能调日历等通用权限接口，却困在应用沙盒里，很难深入 Android 系统底层。**Eta** 用 Kotlin 构建了一套 **Android 原生 Harness**，独立实现 `Agent Runtime` 与 `Agent Loop`，直接调用 Android 系统服务、`AppFunctions` 与系统内置应用（闹钟、便签、日历等）原生接口，支持在任意界面长按电源键唤起、结合屏幕内容问答或发起任务，并通过 **GUI Agent** 在主屏或**后台虚拟屏**中跨应用自动执行。
