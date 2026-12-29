@@ -1,8 +1,9 @@
 name: Apply Eta universal compat patch
 
-# 只需要在浏览器里上传两个文件到 fork 仓库：
+# 只需要在浏览器里上传这几个文件到 fork 仓库：
 #   1. Eta-4.0.3-universal-compat.patch  （仓库根目录）
 #   2. .github/workflows/apply-eta-compat.yml  （本文件）
+#   3. README-compat.md  （可选：兼容版 README，会自动覆盖生成树里的 README.md）
 # 手动运行本工作流后，会自动基于上游 114ef8bd 应用补丁，
 # 把完整项目目录树提交到 compat-universal 分支。
 # 补丁已去掉 .debug 后缀与 "Eta Debug" 应用名覆盖，
@@ -41,6 +42,10 @@ jobs:
           cp ../fork/Eta-4.0.3-universal-compat.patch .
           mkdir -p .github/workflows
           cp ../fork/.github/workflows/apply-eta-compat.yml .github/workflows/
+          # 用 fork 分支里的兼容版说明覆盖上游原版 README（未提供则保持上游原样）
+          if [ -f ../fork/README-compat.md ]; then
+            cp ../fork/README-compat.md README.md
+          fi
 
       # 复用你已有的 4 个通用 Secret 名，映射到项目读取的 ETA_RELEASE_* 环境变量，
       # 无需改动 app/build.gradle.kts，也无需重命名你其他项目的 Secret。
