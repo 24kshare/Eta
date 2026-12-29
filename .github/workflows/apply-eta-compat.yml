@@ -62,6 +62,13 @@ jobs:
           ETA_RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew :app:assembleDebug
 
+      - name: Upload debug APK
+        if: env.ETA_RELEASE_STORE_FILE != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: Eta-v4.0.3-universal
+          path: eta/app/build/outputs/apk/debug/Eta-v*.apk
+
       - name: Commit and push to compat-universal
         working-directory: eta
         run: |
