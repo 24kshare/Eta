@@ -41,6 +41,24 @@ jobs:
           cp ../fork/Eta-4.0.3-universal-compat.patch .
           mkdir -p .github/workflows
           cp ../fork/.github/workflows/apply-eta-compat.yml .github/workflows/
+          
+      - name: Decode release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ETA_RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/eta-release.jks"
+            echo "ETA_RELEASE_STORE_FILE=$RUNNER_TEMP/eta-release.jks" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build debug APK with release signing
+        if: env.ETA_RELEASE_STORE_FILE != ''
+        working-directory: eta
+        env:
+          ETA_RELEASE_STORE_PASSWORD: ${{ secrets.ETA_RELEASE_STORE_PASSWORD }}
+          ETA_RELEASE_KEY_ALIAS: ${{ secrets.ETA_RELEASE_KEY_ALIAS }}
+          ETA_RELEASE_KEY_PASSWORD: ${{ secrets.ETA_RELEASE_KEY_PASSWORD }}
+        run: ./gradlew :app:assembleDebug
 
       - name: Commit and push to compat-universal
         working-directory: eta
