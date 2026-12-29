@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.scheduler
 
+import io.github.mangi.eta.core.SdkCompat
 import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.Context
@@ -26,6 +27,7 @@ internal data class ScheduledTaskHealthSnapshot(
         get() = !canScheduleExactAlarms || !ignoringBatteryOptimizations
 }
 
+@android.annotation.SuppressLint("NewApi")
 internal object ScheduledTaskHealthChecker {
     fun inspect(context: Context): ScheduledTaskHealthSnapshot {
         val appContext = context.applicationContext
@@ -33,7 +35,10 @@ internal object ScheduledTaskHealthChecker {
         val powerManager = appContext.getSystemService(PowerManager::class.java)
         val notificationManager = appContext.getSystemService(NotificationManager::class.java)
 
-        val exactAlarm = runCatching { alarmManager?.canScheduleExactAlarms() == true }.getOrDefault(false)
+        // Android 11（API < 31）没有精确闹钟权限，也不存在对应设置页，视为健康，
+        // 避免给出无法修复的提示（ACTION_REQUEST_SCHEDULE_EXACT_ALARM 是 API 31 才有）。
+        val exactAlarm = !SdkCompat.supportsExactAlarmApi ||
+            runCatching { alarmManager?.canScheduleExactAlarms() == true }.getOrDefault(false)
         val batteryUnrestricted = runCatching {
             powerManager?.isIgnoringBatteryOptimizations(appContext.packageName) == true
         }.getOrDefault(false)

@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.runtime
 
+import io.github.mangi.eta.BuildConfig
+import io.github.mangi.eta.core.SdkCompat
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import android.annotation.SuppressLint
@@ -67,6 +69,7 @@ import io.github.mangi.eta.agent.runtime.ipc.AgentWireText
  *
  * Hook 入口只发送请求和接收结果；模型调用、工具执行、运行状态浮窗都在本服务中完成。
  */
+@android.annotation.SuppressLint("NewApi")
 internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegistryOwner {
 
     private val lifecycleRegistry = LifecycleRegistry(this)
@@ -698,36 +701,70 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         target: Messenger?,
         result: AgentRuntimeWire.RunResult,
     ) {
-        runCatching {
-            val msg = Message.obtain(null, AgentRuntimeWire.MSG_RESULT)
-            msg.data = AgentRuntimeWire.toBundle(result, cacheDir)
-            AgentWireText.send(target, msg)
-        }.onFailure { throwable ->
-            AndroidAgentLogger.warnThrottled("runtime_result_delivery_failed") {
-                "Agent runtime result delivery failed: type=${throwable.safeLogType()}"
-            }
-            // 不把传输失败伪装成已交付终态；引用使新客户端保留 outbox，等待完整恢复。
-            val fallback = AgentRuntimeWire.RunResult(
-                result.runId,
-                false,
-                "",
-                AppStrings.get(
-                    R.string.runtime_err_result_transfer_failed,
-                    "完整结果传输失败，已保存的历史未删除。请重新打开会话恢复。",
-                ),
-                contextSnapshotRef = result.runId,
-                operation = result.operation,
-            )
-            try {
-                target?.send(Message.obtain(null, AgentRuntimeWire.MSG_RESULT).apply {
-                    data = AgentRuntimeWire.toBundle(fallback)
-                })
-            } catch (deliveryFailure: Exception) {
-                AndroidAgentLogger.warnThrottled("runtime_result_failure_notice_undelivered") {
-                    "Agent runtime result notice undelivered: type=${deliveryFailure.safeLogType()}"
+        if (target == null) return
+        var lastFailure: Throwable? = null
+        // 旧系统的缓存目录与 Binder 预算都可能瞬时不可用，先原样重试一次。
+        repeat(2) { attempt ->
+            val delivered = runCatching {
+                val msg = Message.obtain(null, AgentRuntimeWire.MSG_RESULT)
+                msg.data = AgentRuntimeWire.toBundle(result, cacheDir)
+                AgentWireText.send(target, msg)
+            }.onFailure { throwable ->
+                lastFailure = throwable
+                AndroidAgentLogger.warnThrottled("runtime_result_delivery_failed_$attempt") {
+                    "Agent runtime result delivery failed: attempt=$attempt, type=${throwable.safeLogType()}"
                 }
+            }.isSuccess
+            if (delivered) return
+            if (attempt == 0) {
+                // 给上一次事务的缓冲区与临时文件句柄留出回收时间。
+                runCatching { Thread.sleep(RESULT_DELIVERY_RETRY_DELAY_MS) }
             }
         }
+        // 退化交付：完整 JSON 与转录可能过大，先保证正文到达；历史仍在结果库中等待恢复。
+        val degraded = result.copy(
+            contextSnapshotRef = result.runId.ifBlank { result.contextSnapshotRef },
+            transcript = emptyList(),
+            contextSnapshot = null,
+        )
+        val degradedDelivered = runCatching {
+            val msg = Message.obtain(null, AgentRuntimeWire.MSG_RESULT)
+            msg.data = AgentRuntimeWire.toDegradedBundle(degraded)
+            AgentWireText.send(target, msg)
+        }.onFailure { throwable ->
+            lastFailure = throwable
+            AndroidAgentLogger.warnThrottled("runtime_result_degraded_failed") {
+                "Agent runtime degraded result delivery failed: type=${throwable.safeLogType()}"
+            }
+        }.isSuccess
+        if (degradedDelivered) return
+        // 最后才告知失败，不把传输失败伪装成已交付终态。
+        val fallback = AgentRuntimeWire.RunResult(
+            result.runId,
+            false,
+            "",
+            resultTransferFailureMessage(lastFailure),
+            contextSnapshotRef = result.runId,
+            operation = result.operation,
+        )
+        try {
+            target.send(Message.obtain(null, AgentRuntimeWire.MSG_RESULT).apply {
+                data = AgentRuntimeWire.toDegradedBundle(fallback)
+            })
+        } catch (deliveryFailure: Exception) {
+            AndroidAgentLogger.warnThrottled("runtime_result_failure_notice_undelivered") {
+                "Agent runtime result notice undelivered: type=${deliveryFailure.safeLogType()}"
+            }
+        }
+    }
+
+    private fun resultTransferFailureMessage(failure: Throwable?): String {
+        val base = AppStrings.get(
+            R.string.runtime_err_result_transfer_failed,
+            "完整结果传输失败，已保存的历史未删除。请重新打开会话恢复。",
+        )
+        // Debug 构建附带异常类型，便于在旧系统上定位交付失败的真实原因。
+        return if (BuildConfig.DEBUG && failure != null) "$base（${failure.safeLogType()}）" else base
     }
 
     private fun sendRequestIngestedTo(
@@ -1208,7 +1245,12 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
                 }
             }
         val options = ActivityOptions.makeBasic().apply {
-            pendingIntentBackgroundActivityStartMode = conversationHandoffStartMode()
+            // 后台启动 Activity 的显式授权模式是 Android 14（API 34）新增的 setter。
+            // Android 11–13 上调用会抛 NoSuchMethodError，这里跳过，由通知 PendingIntent
+            // 常规的可见性豁免完成交接。
+            if (SdkCompat.supportsBackgroundActivityStartMode) {
+                pendingIntentBackgroundActivityStartMode = conversationHandoffStartMode()
+            }
         }
         val launched = runCatching {
             PendingIntent.getActivity(
@@ -1300,6 +1342,8 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         )
 
     companion object {
+        private const val RESULT_DELIVERY_RETRY_DELAY_MS = 120L
+
         @Volatile
         private var activeInstance: AgentRuntimeService? = null
 

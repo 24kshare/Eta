@@ -1154,6 +1154,22 @@ internal class AgentRunMessageProjector(
             }
             val target = messages[targetIndex] as AgentMessageUi
             val settledUsage = pendingUsage?.takeUnless { it.isEmpty } ?: target.usage ?: existingSegmentUsage
+            // 运行失败且终态正文为空时，保留已经流式渲染的正文并追加提示，
+            // 避免旧系统上的交付失败把整段回答清空成一条通知。
+            if (notice == SystemNoticeCode.RuntimeFailed && content.isBlank() && target.content.isNotBlank()) {
+                return messages.toMutableList().apply {
+                    set(targetIndex, target.copy(isStreaming = false, renderMarkdown = true, usage = settledUsage))
+                    add(
+                        targetIndex + 1,
+                        SystemNoticeMessageUi(
+                            id = "${target.id}-failed",
+                            code = notice,
+                            detail = detail,
+                            usage = settledUsage,
+                        ),
+                    )
+                }
+            }
             val replacement = if (notice != null) {
                 SystemNoticeMessageUi(id = target.id, code = notice, detail = detail, usage = settledUsage)
             } else {

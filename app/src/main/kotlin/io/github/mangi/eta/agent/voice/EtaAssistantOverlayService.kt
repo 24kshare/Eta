@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.voice
 
+import io.github.mangi.eta.core.compatClearFitInsets
+import io.github.mangi.eta.core.SdkCompat
 import io.github.mangi.eta.data.model.TtsProvider
 import io.github.mangi.eta.data.model.SpeechSettings
 import io.github.mangi.eta.data.repository.SpeechSettingsRepository
@@ -100,6 +102,7 @@ import io.github.mangi.eta.agent.voice.tts.SpeechPlaybackController
  * 系统助理会话承接电源键入口并采集上下文；这里固定使用全屏 TYPE_APPLICATION_OVERLAY，
  * 让输入法、动画和厂商助手式浮窗拥有同一个窗口生命周期。
  */
+@android.annotation.SuppressLint("NewApi")
 internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
     private val lifecycleRegistry = LifecycleRegistry(this)
     private val savedStateRegistryController = SavedStateRegistryController.create(this)
@@ -456,7 +459,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         ).apply {
             gravity = Gravity.BOTTOM or Gravity.START
             dimAmount = 0f
-            setFitInsetsTypes(0)
+            compatClearFitInsets()
             layoutInDisplayCutoutMode =
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING or
@@ -488,7 +491,9 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
 
     private fun registerSystemBackCallback(view: View) {
         unregisterSystemBackCallback()
-        val dispatcher = view.findOnBackInvokedDispatcher()
+        // 系统返回回调需要 Android 13（API 33）+；低版本使用系统默认返回键处理。
+        val dispatcher: OnBackInvokedDispatcher? =
+            if (SdkCompat.atLeast33) view.findOnBackInvokedDispatcher() else null
         if (dispatcher == null) {
             AndroidAgentLogger.warn("Eta assistant overlay back dispatcher unavailable")
             return
@@ -904,7 +909,10 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
             creatorOptions.toBundle(),
         )
         val senderOptions = ActivityOptions.makeBasic().apply {
-            pendingIntentBackgroundActivityStartMode = conversationHandoffStartMode()
+            // 同 creatorOptions：该 setter 属于 Android 14+，低版本不可调用。
+            if (SdkCompat.supportsBackgroundActivityStartMode) {
+                pendingIntentBackgroundActivityStartMode = conversationHandoffStartMode()
+            }
         }
         runCatching { pendingIntent.send(this, 0, null, null, null, null, senderOptions.toBundle()) }
             .onFailure {

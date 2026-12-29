@@ -1,5 +1,9 @@
 package io.github.mangi.eta.hook.system
 
+import io.github.mangi.eta.core.SdkCompat
+import io.github.mangi.eta.core.getApplicationInfoCompat
+import io.github.mangi.eta.core.getServiceInfoCompat
+import android.os.Build
 import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -277,7 +281,9 @@ internal class AccessibilityServiceEnforcer(
     private fun createControlReceiver(): BroadcastReceiver = object : BroadcastReceiver() {
         override fun onReceive(receiverContext: Context, intent: Intent) {
             // 保护控制只信任系统附带的发送者 UID。
-            val senderUid = sentFromUid
+            // getSentFromUid 是 Android 14（API 34）新增；低版本无法校验发送方，
+            // 直接拒绝控制请求，避免 NoSuchMethodError 打断 hook 回调。
+            val senderUid = if (SdkCompat.atLeast34) sentFromUid else -1
             val ordered = isOrderedBroadcast
             val action = intent.action
             val protocolVersion = intent.getIntExtra(
@@ -734,10 +740,7 @@ internal class AccessibilityServiceEnforcer(
     private fun isExpectedServiceValid(context: Context): Boolean {
         val directBootFlags = directBootFlags()
         val serviceInfo = try {
-            context.packageManager.getServiceInfo(
-                SERVICE_COMPONENT,
-                PackageManager.ComponentInfoFlags.of(directBootFlags.toLong()),
-            )
+            context.packageManager.getServiceInfoCompat(SERVICE_COMPONENT, directBootFlags)
         } catch (_: PackageManager.NameNotFoundException) {
             return false
         } catch (failure: RuntimeException) {
@@ -761,10 +764,7 @@ internal class AccessibilityServiceEnforcer(
     ): Boolean {
         val directBootFlags = directBootFlags()
         val applicationInfo = try {
-            context.packageManager.getApplicationInfo(
-                APP_PACKAGE,
-                PackageManager.ApplicationInfoFlags.of(directBootFlags.toLong()),
-            )
+            context.packageManager.getApplicationInfoCompat(APP_PACKAGE, directBootFlags)
         } catch (_: PackageManager.NameNotFoundException) {
             return false
         } catch (failure: RuntimeException) {

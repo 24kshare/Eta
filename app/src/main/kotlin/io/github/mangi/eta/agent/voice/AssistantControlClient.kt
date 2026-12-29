@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.voice
 
+import io.github.mangi.eta.core.SdkCompat
 import android.app.BroadcastOptions
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -49,20 +50,35 @@ internal object AssistantControlClient {
         }
 
         try {
-            // Android 14 起广播默认不附带发送者 UID，system_server 后端必须核验发送者身份。
-            val options = BroadcastOptions.makeBasic()
-                .setShareIdentityEnabled(true)
-                .toBundle()
-            appContext.sendOrderedBroadcast(
-                intent,
-                null,
-                options,
-                resultReceiver,
-                mainHandler,
-                AssistantControlProtocol.RESULT_UNAVAILABLE,
-                null,
-                null,
-            )
+            if (SdkCompat.atLeast34) {
+                // Android 14 起广播默认不附带发送者 UID，system_server 后端必须核验发送者身份。
+                val options = BroadcastOptions.makeBasic()
+                    .setShareIdentityEnabled(true)
+                    .toBundle()
+                appContext.sendOrderedBroadcast(
+                    intent,
+                    null,
+                    options,
+                    resultReceiver,
+                    mainHandler,
+                    AssistantControlProtocol.RESULT_UNAVAILABLE,
+                    null,
+                    null,
+                )
+            } else {
+                // BroadcastOptions#setShareIdentityEnabled 是 Android 14（API 34）新增；
+                // Android 10–13 走旧重载，发送方由接收端协议校验兜底。
+                @Suppress("DEPRECATION")
+                appContext.sendOrderedBroadcast(
+                    intent,
+                    null,
+                    resultReceiver,
+                    mainHandler,
+                    AssistantControlProtocol.RESULT_UNAVAILABLE,
+                    null,
+                    null,
+                )
+            }
         } catch (_: RuntimeException) {
             if (onResult != null) {
                 mainHandler.post { onResult(SyncStatus.UNAVAILABLE) }

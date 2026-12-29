@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.voice.ui
 
+import io.github.mangi.eta.core.SdkCompat
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
@@ -47,6 +48,8 @@ internal fun EtaAssistantWave(
     val currentLevel by rememberUpdatedState(level)
     val effect by produceState<EtaWaveEffect?>(null) {
         value = withContext(Dispatchers.IO) {
+            // RuntimeShader 是 Android 13（API 33）才有的；低版本不创建波形特效。
+            if (!SdkCompat.atLeast33) return@withContext null
             try {
                 EtaWaveEffect(context)
             } catch (error: Exception) {
@@ -122,6 +125,7 @@ internal fun EtaAssistantWave(
 }
 
 /** 只播放打包资源中的数值轨道，不执行资源里的脚本。 */
+@android.annotation.SuppressLint("NewApi")
 internal class EtaWaveEffect(context: Context) {
     private val data = context.assets.open("assistant/wave.json").bufferedReader().use { JSONObject(it.readText()) }
     private val shader = RuntimeShader(context.assets.open("assistant/wave.agsl").bufferedReader().use { it.readText() })

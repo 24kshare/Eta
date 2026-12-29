@@ -76,6 +76,7 @@ import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.mangi.eta.ui.screens.settings.AppearanceSettingsScreen
 import io.github.mangi.eta.ui.IncomingShareRequest
 import io.github.mangi.eta.ui.screens.settings.SettingsScreen
+import io.github.mangi.eta.ui.screens.settings.SystemCompatibilityScreen
 import io.github.mangi.eta.ui.components.ChatImagePreviewHost
 import io.github.mangi.eta.ui.components.DialogActions
 import io.github.mangi.eta.ui.components.LocalChatImagePreviewer
@@ -809,6 +810,9 @@ fun AgentAppRoot(
                             when (action.itemId) {
                                 LOCAL_NETWORK_PERMISSION_ITEM_ID -> requestLocalNetworkPermission()
                                 "all_files" -> {
+                                    // Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION 仅 Android 11+ 存在；
+                                    // Android 10 通过 requestLegacyExternalStorage 自动拥有完整外部存储访问，
+                                    // 权限健康检查不会提示该项，也不会走到这里。
                                     val opened = startActivityIfAvailable(
                                         context,
                                         Intent(
@@ -962,6 +966,9 @@ fun AgentAppRoot(
                     }
                 },
             )
+        }
+        secondaryEntry<AppRoute.SystemCompatibility>(swipeDismiss, showTopBarBackButton) {
+            SystemCompatibilityScreen(onBack = onPop)
         }
         secondaryEntry<AppRoute.SpeechSettings>(swipeDismiss, showTopBarBackButton) {
             SpeechSettingsScreen(
@@ -1943,6 +1950,7 @@ internal fun AppRoute.isSettingsDetailRoute(): Boolean = when (this) {
     is AppRoute.CharacterMemory,
     AppRoute.Permissions,
     AppRoute.SystemEnhance,
+    AppRoute.SystemCompatibility,
     AppRoute.AppearanceSettings,
     AppRoute.SpeechSettings,
     AppRoute.SpeechRecognition,

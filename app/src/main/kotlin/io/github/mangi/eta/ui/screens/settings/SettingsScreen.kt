@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.mangi.eta.BuildConfig
 import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
+import io.github.mangi.eta.core.SdkCompat
 import io.github.mangi.eta.agent.accessibility.AccessibilityProtectionClient
 import io.github.mangi.eta.agent.accessibility.AgentAccessibilityService
 import io.github.mangi.eta.agent.voice.AssistantControlClient
@@ -66,7 +67,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.setValue
 
 @Composable
-private fun SettingsGroupCard(content: @Composable () -> Unit) {
+internal fun SettingsGroupCard(content: @Composable () -> Unit) {
     Card(
         modifier = Modifier
             .padding(horizontal = 12.dp)
@@ -590,6 +591,10 @@ private fun SettingsPageContent(
                     summary = stringResource(R.string.settings_virtual_display_summary),
                     key = Prefs.Keys.AGENT_VIRTUAL_DISPLAY_ENABLED,
                     history = enhancementHistory,
+                    // 受信任后台虚拟屏依赖 Android 14+ 的 VirtualDisplayConfig 与 FLAG_TRUSTED，
+                    // 低版本强制关闭并置灰，摘要写明最低系统版本。
+                    forceOff = !SdkCompat.supportsTrustedVirtualDisplay,
+                    forceOffReason = stringResource(R.string.settings_virtual_display_unsupported),
                 )
                 ArrowPreference(
                     title = stringResource(R.string.ui_linux_tool_environment_314d22),
@@ -615,7 +620,14 @@ private fun SettingsPageContent(
                     onClick = { onNavigate(AppRoute.SpeechSettings) },
                     holdDownState = selectedRoute.matchesSettingsEntry(AppRoute.SpeechSettings),
                 )
-                LanguagePreference()
+                // 应用级语言切换依赖 LocaleManager（Android 13 / API 33+）。
+                // 低版本保留入口但置灰并提示所需版本，不隐藏、不调用高版本 API。
+                LanguagePreference(
+                    disabledSummary = stringResource(
+                        R.string.compat_requires_android,
+                        SdkCompat.androidVersionLabel(33),
+                    ),
+                )
                 SwitchPref(
                     context = context,
                     prefs = agentPrefs,
@@ -743,6 +755,12 @@ private fun SettingsPageContent(
                     onClick = { onNavigate(AppRoute.SystemEnhance) },
                     holdDownState = selectedRoute.matchesSettingsEntry(AppRoute.SystemEnhance),
                 )
+                ArrowPreference(
+                    title = stringResource(R.string.compat_screen_title),
+                    summary = stringResource(R.string.compat_screen_summary),
+                    onClick = { onNavigate(AppRoute.SystemCompatibility) },
+                    holdDownState = selectedRoute.matchesSettingsEntry(AppRoute.SystemCompatibility),
+                )
             }
         }
 
@@ -790,17 +808,20 @@ private fun SwitchPref(
         EnhancementSettingsHistory(context)
     },
     onCommitted: ((Boolean) -> Unit)? = null,
+    // 低版本不支持的功能：强制置灰为关闭，并在摘要里写明所需系统版本。
+    forceOff: Boolean = false,
+    forceOffReason: String? = null,
 ) {
-    val enabled = prefs != null
+    val enabled = prefs != null && !forceOff
     val default = Prefs.Keys.BOOLEAN_DEFAULTS[key] ?: true
     var checked by remember(prefs, key) {
-        mutableStateOf(prefs?.getBoolean(key, default) ?: history.checked(key, default))
+        mutableStateOf(if (forceOff) false else prefs?.getBoolean(key, default) ?: history.checked(key, default))
     }
     DisposableEffect(prefs, key) {
         val targetPrefs = prefs ?: return@DisposableEffect onDispose {}
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { changedPrefs, changedKey ->
             if (changedKey == key) {
-                checked = changedPrefs.getBoolean(key, default)
+                checked = if (forceOff) false else changedPrefs.getBoolean(key, default)
             }
         }
         targetPrefs.registerOnSharedPreferenceChangeListener(listener)
@@ -828,7 +849,7 @@ private fun SwitchPref(
 
     SwitchPreference(
         title = title,
-        summary = summary,
+        summary = if (forceOff) forceOffReason ?: summary else summary,
         checked = checked,
         onCheckedChange = onToggle,
         enabled = enabled,
@@ -930,6 +951,7 @@ private fun AppRoute.settingsMasterEntry(): AppRoute? = when (this) {
     AppRoute.AssistantOverlaySettings -> AppRoute.AssistantOverlaySettings
     AppRoute.Permissions -> AppRoute.Permissions
     AppRoute.SystemEnhance -> AppRoute.SystemEnhance
+    AppRoute.SystemCompatibility -> AppRoute.SystemCompatibility
 
     AppRoute.Home,
     is AppRoute.Browser,

@@ -1,5 +1,6 @@
 package io.github.mangi.eta.hook.system
 
+import io.github.mangi.eta.core.SdkCompat
 import android.hardware.display.VirtualDisplayConfig
 import android.os.Binder
 import android.view.Display
@@ -19,6 +20,7 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * 严格限制调用方包名与虚拟屏名称（EtaAgentVirtualDisplay），不对其他应用开放权限。
  */
+@android.annotation.SuppressLint("NewApi")
 internal object VirtualDisplaySystemHooks {
 
     private const val DMS_CLASS = "com.android.server.display.DisplayManagerService"
@@ -43,6 +45,17 @@ internal object VirtualDisplaySystemHooks {
     }
 
     private fun installDisplayManagerHooks(module: XposedModule, hooks: HookRegistrar, classLoader: ClassLoader) {
+        // VirtualDisplayConfig 是 Android 14（API 34）才有的类。
+        // Android 11–13 上禁止触碰它，否则模块加载时直接 NoClassDefFoundError，
+        // 会连累同一模块里的其它 hook。这里提前退出并记录缺失原因。
+        if (!SdkCompat.supportsTrustedVirtualDisplay) {
+            hooks.missing(
+                id = "system.virtual-display-create",
+                description = "DisplayManagerService.createVirtualDisplay",
+                detail = "受信任虚拟屏需要 Android 14+；当前系统版本不支持",
+            )
+            return
+        }
         val dmsClass = HookSupport.findClassOrNull(classLoader, DMS_CLASS)
         val binderClass = HookSupport.findClassOrNull(classLoader, DMS_BINDER_CLASS)
         val createMethod = binderClass?.let { clazz ->

@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.voice.asr
 
+import io.github.mangi.eta.core.SdkCompat
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -10,12 +11,15 @@ import android.provider.Settings
 import android.speech.RecognitionService
 import android.speech.SpeechRecognizer
 
+@android.annotation.SuppressLint("NewApi")
 internal object SystemSpeechRecognizer {
     fun create(context: Context): SpeechRecognizer? {
         val appContext = context.applicationContext
         resolveExternalService(appContext)?.let { component ->
             return SpeechRecognizer.createSpeechRecognizer(appContext, component)
         }
+        // 端侧语音识别是 Android 12（API 31）才有的接口。
+        if (!SdkCompat.atLeast31) return null
         return if (SpeechRecognizer.isOnDeviceRecognitionAvailable(appContext)) {
             SpeechRecognizer.createOnDeviceSpeechRecognizer(appContext)
         } else {
@@ -28,10 +32,20 @@ internal object SystemSpeechRecognizer {
             context.contentResolver,
             VOICE_RECOGNITION_SERVICE,
         )?.let(ComponentName::unflattenFromString)
-        val services = context.packageManager.queryIntentServices(
-            Intent(RecognitionService.SERVICE_INTERFACE),
-            PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong()),
-        )
+        // Android 11/12 没有 ResolveInfoFlags（API 33），改用 int flags 旧重载，
+        // 否则选择语音识别服务会直接崩溃。
+        val services = if (SdkCompat.supportsPackageFlags) {
+            context.packageManager.queryIntentServices(
+                Intent(RecognitionService.SERVICE_INTERFACE),
+                PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong()),
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            context.packageManager.queryIntentServices(
+                Intent(RecognitionService.SERVICE_INTERFACE),
+                PackageManager.MATCH_ALL,
+            )
+        }
         return selectExternalService(services, context.packageName, configured)
     }
 

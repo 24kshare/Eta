@@ -41,7 +41,9 @@ class AgentRuntimePolicyTest {
                 deviceSensitiveReadTools = true,
                 deviceSensitiveActionTools = true,
                 subagentTools = true,
-                virtualDisplay = true,
+                // 兼容分支：受信任虚拟屏需要 Android 14+（SdkCompat.supportsTrustedVirtualDisplay），
+                // 低版本强制关闭，即使偏好项缺省也不启用。
+                virtualDisplay = false,
             ),
             AgentRuntimePolicy.permissions(preferences),
         )

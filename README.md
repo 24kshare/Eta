@@ -2,13 +2,17 @@
 
 **简体中文** | [English](README_EN.md)
 
-[![GitHub Stars](https://img.shields.io/github/stars/Mangi-11/Eta?logo=github&label=Stars&color=1677FF)](https://github.com/Mangi-11/Eta/stargazers)
-[![GitHub Releases 累计下载量](https://img.shields.io/github/downloads/Mangi-11/Eta/total?logo=github&label=Downloads&color=1677FF)](https://github.com/Mangi-11/Eta/releases)
-![minSdk 34](https://img.shields.io/badge/minSdk-34-3DDC84?logo=android&logoColor=white)
+[![GitHub Stars](https://img.shields.io/github/stars/24kshare/Eta?logo=github&label=Stars&color=1677FF)](https://github.com/24kshare/Eta/stargazers)
+[![GitHub Releases 累计下载量](https://img.shields.io/github/downloads/24kshare/Eta/total?logo=github&label=Downloads&color=1677FF)](https://github.com/24kshare/Eta/releases)
+![minSdk 29](https://img.shields.io/badge/minSdk-29-3DDC84?logo=android&logoColor=white)
 ![ColorOS & HyperOS](https://img.shields.io/badge/ROM%20Integrations-ColorOS%20%26%20HyperOS-1677FF)
-[![GPL-3.0 License](https://img.shields.io/github/license/Mangi-11/Eta?color=1677FF)](LICENSE)
+[![GPL-3.0 License](https://img.shields.io/github/license/24kshare/Eta?color=1677FF)](LICENSE)
 
 <a href="https://trendshift.io/repositories/116433"><img src="https://trendshift.io/api/badge/trendshift/repositories/116433/daily?language=Kotlin" alt="Eta · Trendshift Kotlin 日榜" width="250" height="55"></a>
+
+前提说明：本项目基于上游项目 https://github.com/Mangi-11/Eta 修改，增加向下兼容到Android 10。上游不支持旧版本Android是因为有些功能确实在低版本无法使用，因此上游一刀切直接把版本限制到Android 14。本项目的做法是直接删除或者变灰，禁用不支持的功能，降低版本限制，并提示相关功能需要的Android版本。禁用的相关功能在设置里的“系统兼容性”上可以查看。因此本项目只是精简，不是修复，并且全部用AI修改，可能会有部分功能有问题，请自行使用AI修复。为了数据的传续，采用了和原项目相同的包名，需要核心破解覆盖安装。
+
+以下为原项目说明：
 
 **大模型时代的 AI 助手，也是 Android 原生 Harness。**
 

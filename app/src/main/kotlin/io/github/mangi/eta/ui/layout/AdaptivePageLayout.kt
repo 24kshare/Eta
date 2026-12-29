@@ -1,5 +1,6 @@
 package io.github.mangi.eta.ui.layout
 
+import io.github.mangi.eta.core.compatCornerRadius
 import android.view.RoundedCorner
 import android.view.View
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -202,8 +203,8 @@ internal fun computeFloatingBottomExtraInsetPx(
 
 private fun readBottomScreenCornerRadiusPx(view: View): Int {
     val rootInsets = view.rootWindowInsets ?: return 0
-    val leftRadius = rootInsets.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_LEFT)?.radius ?: 0
-    val rightRadius = rootInsets.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_RIGHT)?.radius ?: 0
+    val leftRadius = rootInsets.compatCornerRadius(RoundedCorner.POSITION_BOTTOM_LEFT) ?: 0
+    val rightRadius = rootInsets.compatCornerRadius(RoundedCorner.POSITION_BOTTOM_RIGHT) ?: 0
     return maxOf(leftRadius, rightRadius)
 }
 

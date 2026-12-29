@@ -78,9 +78,11 @@ class AgentRunMessageProjectorTest {
         assertEquals(listOf("流式半截", "第二段"), AgentRunMessageProjector.applyResult("run", multi, "合并全文", null)
             .filterIsInstance<AgentMessageUi>().map { it.content })
 
+        // 终态正文为空时保留已流式渲染的半截回答，并在其后追加失败提示。
         val failed = AgentRunMessageProjector.applyResult("run", single, "", SystemNoticeCode.RuntimeFailed, "错误")
-        val notice = failed.single() as SystemNoticeMessageUi
-        assertEquals(single.single().id, notice.id)
+        assertEquals(2, failed.size)
+        assertEquals("流式半截", (failed[0] as AgentMessageUi).content)
+        val notice = failed[1] as SystemNoticeMessageUi
         assertEquals("错误", notice.detail)
 
         val empty = AgentRunMessageProjector.applyResult("other", emptyList(), "回答", null)

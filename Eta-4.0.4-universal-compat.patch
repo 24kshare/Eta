@@ -1,0 +1,3787 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 2aa85938..475b9ed9 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -66,7 +66,11 @@ android {
+ 
+     defaultConfig {
+         applicationId = "io.github.mangi.eta"
+-        minSdk = 34
++        // 统一兼容版本：最低 Android 10（API 29），单一 APK 覆盖 Android 10 ~ 16。
++        // 上游 minSdk = 34；所有高版本能力统一由 SdkCompat 按 Build.VERSION.SDK_INT
++        // 运行时开启、关闭或降级，设置页对不可用能力置灰并提示最低系统版本，
++        // 详见 core/SdkCompat.kt 与 ui/screens/settings/SystemCompatibilityScreen.kt。
++        minSdk = 29
+         targetSdk = 37
+         // 版本号维护在根目录 version.properties，单独提交版本号更新不触发 main 分支 CI 构建。
+         versionCode = appVersionCode
+@@ -94,8 +98,8 @@ android {
+ 
+     buildTypes {
+         debug {
+-            applicationIdSuffix = ".debug"
+-            // 版本名带构建类型标记，设置页与 APK 文件名据此区分 Debug 包
++            // 统一兼容版沿用官方包名 io.github.mangi.eta，不附加 .debug 后缀，
++            // 确保可直接覆盖安装 4.0.2 并保留会话、记忆与 Linux 环境数据。
+             versionNameSuffix = "-debug" + buildMetadataSuffix
+             // CI 或本地提供发布证书时复用固定签名，确保 Debug 包可连续覆盖安装
+             signingConfigs.findByName("release")?.let { signingConfig = it }
+diff --git a/app/src/debug/res/values/strings.xml b/app/src/debug/res/values/strings.xml
+deleted file mode 100644
+index e8d79b81..00000000
+--- a/app/src/debug/res/values/strings.xml
++++ /dev/null
+@@ -1,4 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<resources>
+-  <string name="app_name" translatable="false">Eta Debug</string>
+-</resources>
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 65623607..57105db5 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -2,6 +2,10 @@
+ <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+     xmlns:tools="http://schemas.android.com/tools">
+ 
++    <!-- 兼容分支：miuix-blur 声明 minSdk 33，但其渲染效果在旧系统上会自动降级为纯色；
++         Android 11/12 上允许强制合并，模糊效果不可用不影响基础 UI。 -->
++    <uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur" />
++
+     <uses-permission android:name="android.permission.INTERNET" />
+     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+     <uses-permission android:name="android.permission.READ_ASSIST_STRUCTURE_SCREEN_CONTENT" />
+@@ -73,6 +77,9 @@
+         </intent>
+     </queries>
+ 
++    <!-- Android 10（API 29）没有 MANAGE_EXTERNAL_STORAGE 开关；
++         通过 requestLegacyExternalStorage 获得与传统外部存储一致的访问能力，
++         该属性在 Android 11+ 被系统忽略。 -->
+     <application
+         android:name=".EtaApp"
+         android:allowBackup="false"
+@@ -83,7 +90,8 @@
+         android:label="@string/app_name"
+         android:localeConfig="@xml/locales_config"
+         android:networkSecurityConfig="@xml/network_security_config"
+-        android:roundIcon="@mipmap/ic_launcher_round">
++        android:roundIcon="@mipmap/ic_launcher_round"
++        android:requestLegacyExternalStorage="true">
+ 
+         <activity
+             android:name=".ui.MainActivity"
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/accessibility/AccessibilityNodeTreeCollector.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/accessibility/AccessibilityNodeTreeCollector.kt
+index 7e5a2531..16d7c23a 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/accessibility/AccessibilityNodeTreeCollector.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/accessibility/AccessibilityNodeTreeCollector.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.agent.accessibility
+ 
++import io.github.mangi.eta.core.safeUniqueId
+ import android.graphics.Rect
+ import android.os.Build
+ import android.view.accessibility.AccessibilityNodeInfo
+@@ -110,7 +111,7 @@ internal object AccessibilityNodeTreeCollector {
+                 out += AgentAccessibilityService.IndexedNode(
+                     index = out.size,
+                     node = node,
+-                    uniqueId = node.uniqueId.orEmpty(),
++                    uniqueId = node.safeUniqueId(),
+                     windowId = node.windowId,
+                     text = text,
+                     desc = desc,
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/accessibility/AccessibilityProtectionClient.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/accessibility/AccessibilityProtectionClient.kt
+index 6516a9a1..493c1666 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/accessibility/AccessibilityProtectionClient.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/accessibility/AccessibilityProtectionClient.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.agent.accessibility
+ 
++import io.github.mangi.eta.core.SdkCompat
+ import android.app.BroadcastOptions
+ import android.content.BroadcastReceiver
+ import android.content.Context
+@@ -113,19 +114,33 @@ internal object AccessibilityProtectionClient {
+ 
+         try {
+             // Android 14 起广播默认不共享发送者身份；保护后端必须取得真实 UID 才接受请求。
+-            val options = BroadcastOptions.makeBasic()
+-                .setShareIdentityEnabled(true)
+-                .toBundle()
+-            context.sendOrderedBroadcast(
+-                intent,
+-                null,
+-                options,
+-                resultReceiver,
+-                scheduler,
+-                AccessibilityProtectionProtocol.RESULT_UNAVAILABLE,
+-                null,
+-                null,
+-            )
++            if (SdkCompat.atLeast34) {
++                val options = BroadcastOptions.makeBasic()
++                    .setShareIdentityEnabled(true)
++                    .toBundle()
++                context.sendOrderedBroadcast(
++                    intent,
++                    null,
++                    options,
++                    resultReceiver,
++                    scheduler,
++                    AccessibilityProtectionProtocol.RESULT_UNAVAILABLE,
++                    null,
++                    null,
++                )
++            } else {
++                // Android 11–13 没有 BroadcastOptions，发送者身份校验由协议层 UID 检查兜底。
++                @Suppress("DEPRECATION")
++                context.sendOrderedBroadcast(
++                    intent,
++                    null,
++                    resultReceiver,
++                    scheduler,
++                    AccessibilityProtectionProtocol.RESULT_UNAVAILABLE,
++                    null,
++                    null,
++                )
++            }
+         } catch (_: RuntimeException) {
+             scheduler.post {
+                 onResult(
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/accessibility/AccessibilityScreenshotCapturer.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/accessibility/AccessibilityScreenshotCapturer.kt
+index 69391d14..3d316b75 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/accessibility/AccessibilityScreenshotCapturer.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/accessibility/AccessibilityScreenshotCapturer.kt
+@@ -11,9 +11,11 @@ import android.graphics.Rect
+ import android.graphics.RectF
+ import android.os.Looper
+ import android.os.SystemClock
++import android.view.Display
+ import android.view.WindowManager
+ import android.view.accessibility.AccessibilityWindowInfo
+ import io.github.mangi.eta.core.AndroidAgentLogger
++import io.github.mangi.eta.core.SdkCompat
+ import java.util.concurrent.CountDownLatch
+ import java.util.concurrent.ExecutorService
+ import java.util.concurrent.TimeUnit
+@@ -28,7 +30,13 @@ internal class AccessibilityScreenshotCapturer(
+     private val screenshotExecutor: ExecutorService,
+ ) {
+ 
++    @android.annotation.SuppressLint("NewApi")
+     fun captureDisplayScreenshot(displayId: Int): AgentAccessibilityService.ScreenshotCaptureResult {
++        // AccessibilityService.takeScreenshot 是 Android 11（API 30）新增；
++        // Android 10 没有系统级无障碍截图接口，直接返回不可用（适合 Android 11+）。
++        if (!SdkCompat.supportsScreenshot) {
++            return AgentAccessibilityService.ScreenshotCaptureResult.unavailable()
++        }
+         if (Looper.myLooper() == Looper.getMainLooper()) {
+             return AgentAccessibilityService.ScreenshotCaptureResult.unavailable()
+         }
+@@ -77,10 +85,17 @@ internal class AccessibilityScreenshotCapturer(
+         )
+     }
+ 
++    @android.annotation.SuppressLint("NewApi")
+     fun captureScreenshotExcludingOverlays(
+         excludedPackages: Set<String> = emptySet(),
+         onWindowsSubmitted: (() -> Unit)? = null,
+     ): AgentAccessibilityService.ScreenshotCaptureResult {
++        // takeScreenshotOfWindow 是 Android 14（API 34）才有的逐窗口截图接口。
++        // Android 11–13 直接退化为整屏截图（takeScreenshot 从 API 30 起可用），
++        // 避免 NoSuchMethodError 以及逐窗口合图在旧系统上全部失败。
++        if (!SdkCompat.supportsWindowScreenshot) {
++            return captureDisplayScreenshot(Display.DEFAULT_DISPLAY)
++        }
+         val windowsSubmitted = AtomicBoolean(false)
+         fun signalWindowsSubmitted() {
+             if (windowsSubmitted.compareAndSet(false, true)) {
+@@ -282,6 +297,9 @@ internal class AccessibilityScreenshotCapturer(
+         )
+     }
+ 
++    // ScreenshotResult.getHardwareBuffer / getColorSpace 是 Android 11（API 30）新增；
++    // 本方法只由 takeScreenshot 回调调用，Android 10 上入口已关闭。
++    @android.annotation.SuppressLint("NewApi")
+     private fun convertToSoftwareBitmap(screenshot: AccessibilityService.ScreenshotResult): Bitmap? =
+         screenshot.hardwareBuffer.use { hardwareBuffer ->
+             val wrapped = Bitmap.wrapHardwareBuffer(hardwareBuffer, screenshot.colorSpace)
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/accessibility/AccessibilityScrollHeuristics.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/accessibility/AccessibilityScrollHeuristics.kt
+index 4182b73d..d70d2c9a 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/accessibility/AccessibilityScrollHeuristics.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/accessibility/AccessibilityScrollHeuristics.kt
+@@ -1,5 +1,7 @@
+ package io.github.mangi.eta.agent.accessibility
+ 
++import io.github.mangi.eta.core.safeUniqueId
++import io.github.mangi.eta.core.SdkCompat
+ import android.graphics.Rect
+ import android.os.Bundle
+ import android.view.View
+@@ -90,7 +92,7 @@ internal data class ScrollTargetIdentity(
+ ) {
+     companion object {
+         fun from(node: AccessibilityNodeInfo): ScrollTargetIdentity = ScrollTargetIdentity(
+-            uniqueId = node.uniqueId.orEmpty(),
++            uniqueId = node.safeUniqueId(),
+             viewId = node.viewIdResourceName.orEmpty(),
+             className = node.className?.toString().orEmpty(),
+             bounds = Rect().also(node::getBoundsInScreen),
+@@ -101,6 +103,7 @@ internal data class ScrollTargetIdentity(
+ /**
+  * 无障碍滚动容器筛选、动作选择、边界判定与前后内容锚点位移推断的纯启发式策略集合。
+  */
++@android.annotation.SuppressLint("NewApi")
+ internal object AccessibilityScrollHeuristics {
+ 
+     private const val MAX_UI_TREE_DEPTH = 24
+@@ -288,7 +291,7 @@ internal object AccessibilityScrollHeuristics {
+                 if (!node.isVisibleToUser) return
+                 val bounds = node.boundsInScreenRect()
+                 val key = buildString {
+-                    append(node.uniqueId.orEmpty())
++                    append(node.safeUniqueId())
+                     append('|')
+                     append(node.className?.toString().orEmpty())
+                     append('|')
+@@ -299,7 +302,7 @@ internal object AccessibilityScrollHeuristics {
+                     append(node.contentDescription?.toString().orEmpty().take(80))
+                 }
+                 if (
+-                    node.uniqueId?.isNotBlank() == true ||
++                    node.safeUniqueId().isNotBlank() ||
+                     node.viewIdResourceName?.isNotBlank() == true ||
+                     node.text?.isNotBlank() == true ||
+                     node.contentDescription?.isNotBlank() == true
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/accessibility/AgentAccessibilityService.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/accessibility/AgentAccessibilityService.kt
+index 9f5803bf..af827cc8 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/accessibility/AgentAccessibilityService.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/accessibility/AgentAccessibilityService.kt
+@@ -1,5 +1,8 @@
+ package io.github.mangi.eta.agent.accessibility
+ 
++import android.util.SparseArray
++import io.github.mangi.eta.core.SdkCompat
++import io.github.mangi.eta.core.safeUniqueId
+ import android.accessibilityservice.AccessibilityService
+ import android.accessibilityservice.GestureDescription
+ import android.content.ClipData
+@@ -281,8 +284,20 @@ class AgentAccessibilityService : AccessibilityService() {
+         if (point.x > 0 && point.y > 0) point.x to point.y else null
+     }.getOrNull()
+ 
++    /** getWindowsOnAllDisplays 是 Android 11（API 30）新增；Android 10 只有默认屏 windows。 */
++    @android.annotation.SuppressLint("NewApi")
++    private fun accessibilityWindowsByDisplay(): SparseArray<List<AccessibilityWindowInfo>> =
++        if (SdkCompat.atLeast30) {
++            windowsOnAllDisplays
++        } else {
++            @Suppress("DEPRECATION")
++            SparseArray<List<AccessibilityWindowInfo>>().apply {
++                put(android.view.Display.DEFAULT_DISPLAY, windows.orEmpty())
++            }
++        }
++
+     private fun selectedWindowOnDisplay(displayId: Int): AccessibilityWindowInfo? =
+-        windowsOnAllDisplays.get(displayId).orEmpty()
++        accessibilityWindowsByDisplay()[displayId].orEmpty()
+             .asSequence()
+             .filter { window ->
+                 window.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY &&
+@@ -306,7 +321,7 @@ class AgentAccessibilityService : AccessibilityService() {
+         runAccessibilityQuery {
+             var inspectedRoot = false
+             var hasUnknownRelevantWindow = false
+-            val displayWindows = windowsOnAllDisplays.get(android.view.Display.DEFAULT_DISPLAY).orEmpty()
++            val displayWindows = accessibilityWindowsByDisplay()[android.view.Display.DEFAULT_DISPLAY].orEmpty()
+             for (window in displayWindows) {
+                 queryExecutor.ensureActive()
+                 val root = window.root
+@@ -398,7 +413,8 @@ class AgentAccessibilityService : AccessibilityService() {
+         ) { observation ->
+             // 系统可能在滚动后清掉节点缓存，source 必须复制事件后在后台解析。
+             val eventCopy = try {
+-                AccessibilityEvent(event)
++                // obtain(AccessibilityEvent) 在 API 18+ 均可用，替代 API 30 的拷贝构造器。
++                AccessibilityEvent.obtain(event)
+             } catch (error: RuntimeException) {
+                 AndroidAgentLogger.warnThrottled("scroll_event_copy") {
+                     "Agent accessibility action=observe_scroll_event " +
+@@ -418,7 +434,9 @@ class AgentAccessibilityService : AccessibilityService() {
+ 
+     private fun resolveScrollSignal(event: AccessibilityEvent): ScrollSignal? {
+         val source = try {
+-            event.getSource(0)
++            // getSource(int) 是 API 33 重载；旧系统用无参 getSource()。
++            @Suppress("DEPRECATION")
++            if (Build.VERSION.SDK_INT >= 33) event.getSource(0) else event.source
+         } catch (error: RuntimeException) {
+             AndroidAgentLogger.warnThrottled("scroll_event_source") {
+                 "Agent accessibility action=resolve_scroll_event " +
+@@ -438,7 +456,7 @@ class AgentAccessibilityService : AccessibilityService() {
+             maxScrollY = event.maxScrollY,
+             fromIndex = event.fromIndex,
+             toIndex = event.toIndex,
+-            sourceUniqueId = source.uniqueId.orEmpty(),
++            sourceUniqueId = source.safeUniqueId(),
+             sourceViewId = source.viewIdResourceName.orEmpty(),
+             sourceClassName = source.className?.toString().orEmpty(),
+             sourceBounds = source.boundsInScreenRect(),
+@@ -1101,6 +1119,10 @@ class AgentAccessibilityService : AccessibilityService() {
+     fun imeEnter(
+         displayId: Int = android.view.Display.DEFAULT_DISPLAY,
+     ): NodeActionResult {
++        // ACTION_IME_ENTER 是 Android 11（API 30）新增；Android 10 不可用（适合 Android 11+）。
++        if (!SdkCompat.atLeast30) {
++            return NodeActionResult.failure("UNSUPPORTED", "ACTION_IME_ENTER 需要 Android 11 及以上")
++        }
+         val connectionToken = serviceToken
+         val node = runAccessibilityQuery { findFocusedEditableNode(displayId) }
+             ?: return NodeActionResult.failure("NO_FOCUSED_EDITABLE", "没有获得输入焦点的可编辑节点")
+@@ -1416,7 +1438,8 @@ class AgentAccessibilityService : AccessibilityService() {
+             }
+             val gesture = runCatching {
+                 GestureDescription.Builder().apply {
+-                    if (displayId != android.view.Display.DEFAULT_DISPLAY) {
++                    // GestureDescription.Builder.setDisplayId 是 Android 11（API 30）新增。
++                    if (SdkCompat.atLeast30 && displayId != android.view.Display.DEFAULT_DISPLAY) {
+                         setDisplayId(displayId)
+                     }
+                     addStroke(GestureDescription.StrokeDescription(path, 0, durationMs))
+@@ -1820,7 +1843,7 @@ class AgentAccessibilityService : AccessibilityService() {
+ 
+         private fun AccessibilityNodeInfo.toIdentity(): AccessibilityNodeIdentity =
+             AccessibilityNodeIdentity(
+-                uniqueId = uniqueId.orEmpty(),
++                uniqueId = safeUniqueId(),
+                 windowId = windowId,
+                 packageName = packageName?.toString().orEmpty(),
+                 className = className?.toString().orEmpty(),
+@@ -1860,7 +1883,7 @@ class AgentAccessibilityService : AccessibilityService() {
+             if (!runCatching { node.refresh() }.getOrDefault(false)) return null
+             if (!node.isVisibleToUser || !node.isEnabled) return null
+             val refreshedIdentity = AccessibilityNodeIdentity(
+-                uniqueId = node.uniqueId.orEmpty(),
++                uniqueId = node.safeUniqueId(),
+                 windowId = node.windowId,
+                 packageName = node.packageName?.toString().orEmpty(),
+                 className = node.className?.toString().orEmpty(),
+@@ -1884,7 +1907,7 @@ class AgentAccessibilityService : AccessibilityService() {
+             fun capture(node: AccessibilityNodeInfo): NodeActionTarget = NodeActionTarget(
+                 node = node,
+                 identity = AccessibilityNodeIdentity(
+-                    uniqueId = node.uniqueId.orEmpty(),
++                    uniqueId = node.safeUniqueId(),
+                     windowId = node.windowId,
+                     packageName = node.packageName?.toString().orEmpty(),
+                     className = node.className?.toString().orEmpty(),
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/appfunctions/AppFunctionNativeBridge.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/appfunctions/AppFunctionNativeBridge.kt
+index 4baf7702..53f011e4 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/appfunctions/AppFunctionNativeBridge.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/appfunctions/AppFunctionNativeBridge.kt
+@@ -10,7 +10,6 @@ import android.app.appfunctions.AppFunctionSearchSpec
+ import android.app.appfunctions.AppFunctionState
+ import android.app.appfunctions.ExecuteAppFunctionRequest
+ import android.app.appfunctions.ExecuteAppFunctionResponse
+-import android.app.appsearch.GenericDocument
+ import android.content.Context
+ import android.content.Intent
+ import android.content.pm.PackageManager
+@@ -19,7 +18,6 @@ import android.os.Bundle
+ import android.os.CancellationSignal
+ import android.os.OutcomeReceiver
+ import android.os.SystemClock
+-import android.util.Base64
+ import androidx.annotation.RequiresApi
+ import java.util.Locale
+ import java.util.concurrent.CountDownLatch
+@@ -42,7 +40,6 @@ internal object AppFunctionNativeBridge {
+     private const val PERM_BIND_SERVICE = "android.permission.BIND_APP_FUNCTION_SERVICE"
+     private const val ACTION_APP_FUNCTION_SERVICE = "android.app.appfunctions.AppFunctionService"
+     private const val MAX_INDEXED_PROVIDERS = 24
+-    private const val MAX_JSON_DEPTH = 10
+     private const val PROVIDER_CACHE_TTL_MS = 30_000L
+ 
+     private data class ProviderCacheEntry(val timestampMs: Long, val packages: List<String>)
+@@ -240,7 +237,7 @@ internal object AppFunctionNativeBridge {
+                 }
+ 
+                 val functions = items.mapNotNull { meta ->
+-                    val docJson = genericDocumentToJson(meta.metadataDocument)
++                    val docJson = AppSearchDocumentCodec.genericDocumentToJson(meta.metadataDocument)
+                     if (!docJson.has("functionId")) {
+                         docJson.put("functionId", meta.name.functionIdentifier)
+                     }
+@@ -273,7 +270,7 @@ internal object AppFunctionNativeBridge {
+             var displayDescription = ""
+             var instructions = ""
+             val rootDoc = packageMetadata.metadataDocument
+-            val rootJson = genericDocumentToJson(rootDoc)
++            val rootJson = AppSearchDocumentCodec.genericDocumentToJson(rootDoc)
+ 
+             fun inspectDoc(docJson: JSONObject) {
+                 AppFunctionMetadataParser.parseDataTypesMap(docJson, dataTypes)
+@@ -285,7 +282,7 @@ internal object AppFunctionNativeBridge {
+ 
+             inspectDoc(rootJson)
+             rootDoc.getPropertyDocumentArray(AppFunctionPackageMetadata.PROPERTY_TOP_LEVEL_DOCUMENTS)
+-                ?.forEach { child -> inspectDoc(genericDocumentToJson(child)) }
++                ?.forEach { child -> inspectDoc(AppSearchDocumentCodec.genericDocumentToJson(child)) }
+             return displayDescription to instructions
+         }
+     }
+@@ -305,7 +302,7 @@ internal object AppFunctionNativeBridge {
+             val manager = context.getSystemService(AppFunctionManager::class.java)
+                 ?: return NativeExecuteOutcome.Unavailable("AppFunctionManager service unavailable")
+             val request = try {
+-                val paramDoc = jsonObjectToGenericDocument(
++                val paramDoc = AppSearchDocumentCodec.jsonObjectToGenericDocument(
+                     json = arguments,
+                     paramTypes = descriptor?.parameters?.associate { it.name to it.dataType }.orEmpty(),
+                     dataTypes = dataTypes,
+@@ -419,7 +416,7 @@ internal object AppFunctionNativeBridge {
+                     ),
+                 )
+             val normalized = runCatching {
+-                val rawDocJson = genericDocumentToJson(response.resultDocument)
++                val rawDocJson = AppSearchDocumentCodec.genericDocumentToJson(response.resultDocument)
+                 val rawValue = if (rawDocJson.has(ExecuteAppFunctionResponse.PROPERTY_RETURN_VALUE)) {
+                     rawDocJson.opt(ExecuteAppFunctionResponse.PROPERTY_RETURN_VALUE)
+                 } else {
+@@ -457,234 +454,6 @@ internal object AppFunctionNativeBridge {
+         }
+     }
+ 
+-    private fun genericDocumentToJson(doc: GenericDocument, depth: Int = 0): JSONObject {
+-        val result = JSONObject()
+-        if (depth >= MAX_JSON_DEPTH) return result
+-        for (name in doc.propertyNames) {
+-            val value = doc.getProperty(name) ?: continue
+-            when (value) {
+-                is Array<*> -> {
+-                    val arr = JSONArray()
+-                    for (item in value) {
+-                        when (item) {
+-                            is String -> arr.put(item)
+-                            is GenericDocument -> arr.put(genericDocumentToJson(item, depth + 1))
+-                            is ByteArray -> arr.put(Base64.encodeToString(item, Base64.NO_WRAP))
+-                            null -> Unit
+-                            else -> arr.put(item.toString())
+-                        }
+-                    }
+-                    result.put(name, arr)
+-                }
+-                is LongArray -> result.put(name, JSONArray().apply { value.forEach(::put) })
+-                is DoubleArray -> result.put(
+-                    name,
+-                    JSONArray().apply {
+-                        value.forEach { d -> if (d.isFinite()) put(d) else put(JSONObject.NULL) }
+-                    },
+-                )
+-                is BooleanArray -> result.put(name, JSONArray().apply { value.forEach(::put) })
+-                else -> result.put(name, value.toString())
+-            }
+-        }
+-        return result
+-    }
+-
+-    private fun jsonObjectToGenericDocument(
+-        json: JSONObject,
+-        paramTypes: Map<String, AppFunctionDataType>,
+-        dataTypes: Map<String, AppFunctionDataType>,
+-        schemaType: String = "",
+-        depth: Int = 0,
+-    ): GenericDocument {
+-        val builder = GenericDocument.Builder<GenericDocument.Builder<*>>("", "", schemaType)
+-        if (depth >= MAX_JSON_DEPTH) return builder.build()
+-        val keys = json.keys()
+-        while (keys.hasNext()) {
+-            val key = keys.next()
+-            if (key.isBlank()) throw IllegalArgumentException("参数键名不能为空")
+-            val value = json.opt(key)
+-            if (value == null || value === JSONObject.NULL) continue
+-            val expectedType = paramTypes[key]?.resolve(dataTypes)
+-            writeProperty(builder, key, value, expectedType, dataTypes, depth)
+-        }
+-        return builder.build()
+-    }
+-
+-    private fun writeProperty(
+-        builder: GenericDocument.Builder<*>,
+-        key: String,
+-        value: Any,
+-        expectedType: AppFunctionDataType?,
+-        dataTypes: Map<String, AppFunctionDataType>,
+-        depth: Int,
+-    ) {
+-        when (expectedType?.typeCode) {
+-            AppFunctionDataType.TYPE_BOOLEAN -> {
+-                val boolVal = (value as? Boolean) ?: value.toString().toBooleanStrictOrNull()
+-                    ?: throw IllegalArgumentException("参数 $key 需要布尔值")
+-                builder.setPropertyBoolean(key, boolVal)
+-            }
+-            AppFunctionDataType.TYPE_INT, AppFunctionDataType.TYPE_LONG -> {
+-                val longVal = when (value) {
+-                    is Int -> value.toLong()
+-                    is Long -> value
+-                    is Number -> value.toLong()
+-                    else -> value.toString().toLongOrNull()
+-                } ?: throw IllegalArgumentException("参数 $key 需要整数")
+-                builder.setPropertyLong(key, longVal)
+-            }
+-            AppFunctionDataType.TYPE_FLOAT, AppFunctionDataType.TYPE_DOUBLE -> {
+-                val doubleVal = (value as? Number)?.toDouble() ?: value.toString().toDoubleOrNull()
+-                    ?: throw IllegalArgumentException("参数 $key 需要数值")
+-                if (!doubleVal.isFinite()) throw IllegalArgumentException("参数 $key 数值无效")
+-                builder.setPropertyDouble(key, doubleVal)
+-            }
+-            AppFunctionDataType.TYPE_STRING -> builder.setPropertyString(key, value.toString())
+-            AppFunctionDataType.TYPE_BYTES -> {
+-                val bytes = runCatching { Base64.decode(value.toString(), Base64.DEFAULT) }.getOrNull()
+-                    ?: throw IllegalArgumentException("参数 $key 需要合法 Base64 字符串")
+-                builder.setPropertyBytes(key, bytes)
+-            }
+-            AppFunctionDataType.TYPE_OBJECT, AppFunctionDataType.TYPE_ALL_OF, AppFunctionDataType.TYPE_ONE_OF -> {
+-                if (value !is JSONObject) throw IllegalArgumentException("参数 $key 需要 JSON 对象")
+-                val nestedProps = expectedType.flattenedProperties(dataTypes)
+-                val nestedSchema = expectedType.objectQualifiedName
+-                builder.setPropertyDocument(
+-                    key,
+-                    jsonObjectToGenericDocument(value, nestedProps, dataTypes, nestedSchema, depth + 1),
+-                )
+-            }
+-            AppFunctionDataType.TYPE_ARRAY -> {
+-                if (value !is JSONArray) throw IllegalArgumentException("参数 $key 需要 JSON 数组")
+-                writeArrayProperty(builder, key, value, expectedType.itemType?.resolve(dataTypes), dataTypes, depth)
+-            }
+-            else -> writeInferredProperty(builder, key, value, dataTypes, depth)
+-        }
+-    }
+-
+-    private fun writeArrayProperty(
+-        builder: GenericDocument.Builder<*>,
+-        key: String,
+-        array: JSONArray,
+-        itemType: AppFunctionDataType?,
+-        dataTypes: Map<String, AppFunctionDataType>,
+-        depth: Int,
+-    ) {
+-        if (array.length() == 0) {
+-            when (itemType?.typeCode) {
+-                AppFunctionDataType.TYPE_BOOLEAN -> builder.setPropertyBoolean(key)
+-                AppFunctionDataType.TYPE_INT, AppFunctionDataType.TYPE_LONG -> builder.setPropertyLong(key)
+-                AppFunctionDataType.TYPE_FLOAT, AppFunctionDataType.TYPE_DOUBLE -> builder.setPropertyDouble(key)
+-                AppFunctionDataType.TYPE_BYTES -> builder.setPropertyBytes(key)
+-                AppFunctionDataType.TYPE_OBJECT, AppFunctionDataType.TYPE_ALL_OF, AppFunctionDataType.TYPE_ONE_OF ->
+-                    builder.setPropertyDocument(key)
+-                else -> builder.setPropertyString(key)
+-            }
+-            return
+-        }
+-        when (itemType?.typeCode) {
+-            AppFunctionDataType.TYPE_BOOLEAN -> {
+-                val items = BooleanArray(array.length()) { i ->
+-                    (array.opt(i) as? Boolean) ?: throw IllegalArgumentException("参数 $key[$i] 需要布尔值")
+-                }
+-                builder.setPropertyBoolean(key, *items)
+-            }
+-            AppFunctionDataType.TYPE_INT, AppFunctionDataType.TYPE_LONG -> {
+-                val items = LongArray(array.length()) { i ->
+-                    (array.opt(i) as? Number)?.toLong() ?: throw IllegalArgumentException("参数 $key[$i] 需要整数")
+-                }
+-                builder.setPropertyLong(key, *items)
+-            }
+-            AppFunctionDataType.TYPE_FLOAT, AppFunctionDataType.TYPE_DOUBLE -> {
+-                val items = DoubleArray(array.length()) { i ->
+-                    val d = (array.opt(i) as? Number)?.toDouble()
+-                        ?: throw IllegalArgumentException("参数 $key[$i] 需要数值")
+-                    if (!d.isFinite()) throw IllegalArgumentException("参数 $key[$i] 数值无效")
+-                    d
+-                }
+-                builder.setPropertyDouble(key, *items)
+-            }
+-            AppFunctionDataType.TYPE_BYTES -> {
+-                val items = Array(array.length()) { i ->
+-                    runCatching { Base64.decode(array.optString(i), Base64.DEFAULT) }.getOrNull()
+-                        ?: throw IllegalArgumentException("参数 $key[$i] 需要合法 Base64")
+-                }
+-                builder.setPropertyBytes(key, *items)
+-            }
+-            AppFunctionDataType.TYPE_OBJECT, AppFunctionDataType.TYPE_ALL_OF, AppFunctionDataType.TYPE_ONE_OF -> {
+-                val nestedProps = itemType.flattenedProperties(dataTypes)
+-                val nestedSchema = itemType.objectQualifiedName
+-                val docs = Array(array.length()) { i ->
+-                    val obj = array.optJSONObject(i) ?: throw IllegalArgumentException("参数 $key[$i] 需要 JSON 对象")
+-                    jsonObjectToGenericDocument(obj, nestedProps, dataTypes, nestedSchema, depth + 1)
+-                }
+-                builder.setPropertyDocument(key, *docs)
+-            }
+-            AppFunctionDataType.TYPE_STRING -> {
+-                val items = Array(array.length()) { i ->
+-                    val v = array.opt(i)
+-                    if (v == null || v === JSONObject.NULL) throw IllegalArgumentException("参数 $key[$i] 不能为 null")
+-                    v.toString()
+-                }
+-                builder.setPropertyString(key, *items)
+-            }
+-            else -> writeInferredArray(builder, key, array, dataTypes, depth)
+-        }
+-    }
+-
+-    private fun writeInferredProperty(
+-        builder: GenericDocument.Builder<*>,
+-        key: String,
+-        value: Any,
+-        dataTypes: Map<String, AppFunctionDataType>,
+-        depth: Int,
+-    ) {
+-        when (value) {
+-            is Boolean -> builder.setPropertyBoolean(key, value)
+-            is Int -> builder.setPropertyLong(key, value.toLong())
+-            is Long -> builder.setPropertyLong(key, value)
+-            is Float -> builder.setPropertyDouble(key, value.toDouble())
+-            is Double -> builder.setPropertyDouble(key, value)
+-            is String -> builder.setPropertyString(key, value)
+-            is JSONObject -> builder.setPropertyDocument(
+-                key,
+-                jsonObjectToGenericDocument(value, emptyMap(), dataTypes, "", depth + 1),
+-            )
+-            is JSONArray -> writeInferredArray(builder, key, value, dataTypes, depth)
+-            else -> builder.setPropertyString(key, value.toString())
+-        }
+-    }
+-
+-    private fun writeInferredArray(
+-        builder: GenericDocument.Builder<*>,
+-        key: String,
+-        array: JSONArray,
+-        dataTypes: Map<String, AppFunctionDataType>,
+-        depth: Int,
+-    ) {
+-        if (array.length() == 0) {
+-            builder.setPropertyString(key)
+-            return
+-        }
+-        val elements = (0 until array.length()).map { array.opt(it) }
+-        when {
+-            elements.all { it is Boolean } ->
+-                builder.setPropertyBoolean(key, *BooleanArray(elements.size) { elements[it] as Boolean })
+-            elements.all { it is Int || it is Long } ->
+-                builder.setPropertyLong(key, *LongArray(elements.size) { (elements[it] as Number).toLong() })
+-            elements.all { it is Number } ->
+-                builder.setPropertyDouble(key, *DoubleArray(elements.size) { (elements[it] as Number).toDouble() })
+-            elements.all { it is JSONObject } -> {
+-                val docs = Array(elements.size) { i ->
+-                    jsonObjectToGenericDocument(elements[i] as JSONObject, emptyMap(), dataTypes, "", depth + 1)
+-                }
+-                builder.setPropertyDocument(key, *docs)
+-            }
+-            else -> builder.setPropertyString(key, *Array(elements.size) { elements[it]?.toString().orEmpty() })
+-        }
+-    }
+-
+     private fun collectPendingIntentKeys(bundle: Bundle?, prefix: String = "", depth: Int = 0): List<String> {
+         if (bundle == null || depth >= 4) return emptyList()
+         // BaseBundle.keySet() 会触发整体 unparcel；三方 Parcelable 类不在本进程时可能抛出 BadParcelableException
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/appfunctions/AppSearchDocumentCodec.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/appfunctions/AppSearchDocumentCodec.kt
+new file mode 100644
+index 00000000..838787c7
+--- /dev/null
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/appfunctions/AppSearchDocumentCodec.kt
+@@ -0,0 +1,247 @@
++package io.github.mangi.eta.agent.appfunctions
++
++import android.app.appsearch.GenericDocument
++import android.util.Base64
++import androidx.annotation.RequiresApi
++import org.json.JSONArray
++import org.json.JSONObject
++
++/**
++ * AppSearch `GenericDocument`（Android 12 / API 31+）与 JSON 的编解码。
++ *
++ * 单独放在独立对象中：Android 10/11（API 29/30）没有 `android.app.appsearch` 包，
++ * 若这些方法留在 AppFunctionNativeBridge 中，加载外层对象时会因方法签名引用缺失类
++ * 触发 ART 类验证失败。本对象只由 Api36/Api37（SDK >= 36）调用。
++ */
++@RequiresApi(31)
++internal object AppSearchDocumentCodec {
++    private const val MAX_JSON_DEPTH = 10
++
++    fun genericDocumentToJson(doc: GenericDocument, depth: Int = 0): JSONObject {
++        val result = JSONObject()
++        if (depth >= MAX_JSON_DEPTH) return result
++        for (name in doc.propertyNames) {
++            val value = doc.getProperty(name) ?: continue
++            when (value) {
++                is Array<*> -> {
++                    val arr = JSONArray()
++                    for (item in value) {
++                        when (item) {
++                            is String -> arr.put(item)
++                            is GenericDocument -> arr.put(genericDocumentToJson(item, depth + 1))
++                            is ByteArray -> arr.put(Base64.encodeToString(item, Base64.NO_WRAP))
++                            null -> Unit
++                            else -> arr.put(item.toString())
++                        }
++                    }
++                    result.put(name, arr)
++                }
++                is LongArray -> result.put(name, JSONArray().apply { value.forEach(::put) })
++                is DoubleArray -> result.put(
++                    name,
++                    JSONArray().apply {
++                        value.forEach { d -> if (d.isFinite()) put(d) else put(JSONObject.NULL) }
++                    },
++                )
++                is BooleanArray -> result.put(name, JSONArray().apply { value.forEach(::put) })
++                else -> result.put(name, value.toString())
++            }
++        }
++        return result
++    }
++
++    fun jsonObjectToGenericDocument(
++        json: JSONObject,
++        paramTypes: Map<String, AppFunctionDataType>,
++        dataTypes: Map<String, AppFunctionDataType>,
++        schemaType: String = "",
++        depth: Int = 0,
++    ): GenericDocument {
++        val builder = GenericDocument.Builder<GenericDocument.Builder<*>>("", "", schemaType)
++        if (depth >= MAX_JSON_DEPTH) return builder.build()
++        val keys = json.keys()
++        while (keys.hasNext()) {
++            val key = keys.next()
++            if (key.isBlank()) throw IllegalArgumentException("参数键名不能为空")
++            val value = json.opt(key)
++            if (value == null || value === JSONObject.NULL) continue
++            val expectedType = paramTypes[key]?.resolve(dataTypes)
++            writeProperty(builder, key, value, expectedType, dataTypes, depth)
++        }
++        return builder.build()
++    }
++
++    fun writeProperty(
++        builder: GenericDocument.Builder<*>,
++        key: String,
++        value: Any,
++        expectedType: AppFunctionDataType?,
++        dataTypes: Map<String, AppFunctionDataType>,
++        depth: Int,
++    ) {
++        when (expectedType?.typeCode) {
++            AppFunctionDataType.TYPE_BOOLEAN -> {
++                val boolVal = (value as? Boolean) ?: value.toString().toBooleanStrictOrNull()
++                    ?: throw IllegalArgumentException("参数 $key 需要布尔值")
++                builder.setPropertyBoolean(key, boolVal)
++            }
++            AppFunctionDataType.TYPE_INT, AppFunctionDataType.TYPE_LONG -> {
++                val longVal = when (value) {
++                    is Int -> value.toLong()
++                    is Long -> value
++                    is Number -> value.toLong()
++                    else -> value.toString().toLongOrNull()
++                } ?: throw IllegalArgumentException("参数 $key 需要整数")
++                builder.setPropertyLong(key, longVal)
++            }
++            AppFunctionDataType.TYPE_FLOAT, AppFunctionDataType.TYPE_DOUBLE -> {
++                val doubleVal = (value as? Number)?.toDouble() ?: value.toString().toDoubleOrNull()
++                    ?: throw IllegalArgumentException("参数 $key 需要数值")
++                if (!doubleVal.isFinite()) throw IllegalArgumentException("参数 $key 数值无效")
++                builder.setPropertyDouble(key, doubleVal)
++            }
++            AppFunctionDataType.TYPE_STRING -> builder.setPropertyString(key, value.toString())
++            AppFunctionDataType.TYPE_BYTES -> {
++                val bytes = runCatching { Base64.decode(value.toString(), Base64.DEFAULT) }.getOrNull()
++                    ?: throw IllegalArgumentException("参数 $key 需要合法 Base64 字符串")
++                builder.setPropertyBytes(key, bytes)
++            }
++            AppFunctionDataType.TYPE_OBJECT, AppFunctionDataType.TYPE_ALL_OF, AppFunctionDataType.TYPE_ONE_OF -> {
++                if (value !is JSONObject) throw IllegalArgumentException("参数 $key 需要 JSON 对象")
++                val nestedProps = expectedType.flattenedProperties(dataTypes)
++                val nestedSchema = expectedType.objectQualifiedName
++                builder.setPropertyDocument(
++                    key,
++                    jsonObjectToGenericDocument(value, nestedProps, dataTypes, nestedSchema, depth + 1),
++                )
++            }
++            AppFunctionDataType.TYPE_ARRAY -> {
++                if (value !is JSONArray) throw IllegalArgumentException("参数 $key 需要 JSON 数组")
++                writeArrayProperty(builder, key, value, expectedType.itemType?.resolve(dataTypes), dataTypes, depth)
++            }
++            else -> writeInferredProperty(builder, key, value, dataTypes, depth)
++        }
++    }
++
++    fun writeArrayProperty(
++        builder: GenericDocument.Builder<*>,
++        key: String,
++        array: JSONArray,
++        itemType: AppFunctionDataType?,
++        dataTypes: Map<String, AppFunctionDataType>,
++        depth: Int,
++    ) {
++        if (array.length() == 0) {
++            when (itemType?.typeCode) {
++                AppFunctionDataType.TYPE_BOOLEAN -> builder.setPropertyBoolean(key)
++                AppFunctionDataType.TYPE_INT, AppFunctionDataType.TYPE_LONG -> builder.setPropertyLong(key)
++                AppFunctionDataType.TYPE_FLOAT, AppFunctionDataType.TYPE_DOUBLE -> builder.setPropertyDouble(key)
++                AppFunctionDataType.TYPE_BYTES -> builder.setPropertyBytes(key)
++                AppFunctionDataType.TYPE_OBJECT, AppFunctionDataType.TYPE_ALL_OF, AppFunctionDataType.TYPE_ONE_OF ->
++                    builder.setPropertyDocument(key)
++                else -> builder.setPropertyString(key)
++            }
++            return
++        }
++        when (itemType?.typeCode) {
++            AppFunctionDataType.TYPE_BOOLEAN -> {
++                val items = BooleanArray(array.length()) { i ->
++                    (array.opt(i) as? Boolean) ?: throw IllegalArgumentException("参数 $key[$i] 需要布尔值")
++                }
++                builder.setPropertyBoolean(key, *items)
++            }
++            AppFunctionDataType.TYPE_INT, AppFunctionDataType.TYPE_LONG -> {
++                val items = LongArray(array.length()) { i ->
++                    (array.opt(i) as? Number)?.toLong() ?: throw IllegalArgumentException("参数 $key[$i] 需要整数")
++                }
++                builder.setPropertyLong(key, *items)
++            }
++            AppFunctionDataType.TYPE_FLOAT, AppFunctionDataType.TYPE_DOUBLE -> {
++                val items = DoubleArray(array.length()) { i ->
++                    val d = (array.opt(i) as? Number)?.toDouble()
++                        ?: throw IllegalArgumentException("参数 $key[$i] 需要数值")
++                    if (!d.isFinite()) throw IllegalArgumentException("参数 $key[$i] 数值无效")
++                    d
++                }
++                builder.setPropertyDouble(key, *items)
++            }
++            AppFunctionDataType.TYPE_BYTES -> {
++                val items = Array(array.length()) { i ->
++                    runCatching { Base64.decode(array.optString(i), Base64.DEFAULT) }.getOrNull()
++                        ?: throw IllegalArgumentException("参数 $key[$i] 需要合法 Base64")
++                }
++                builder.setPropertyBytes(key, *items)
++            }
++            AppFunctionDataType.TYPE_OBJECT, AppFunctionDataType.TYPE_ALL_OF, AppFunctionDataType.TYPE_ONE_OF -> {
++                val nestedProps = itemType.flattenedProperties(dataTypes)
++                val nestedSchema = itemType.objectQualifiedName
++                val docs = Array(array.length()) { i ->
++                    val obj = array.optJSONObject(i) ?: throw IllegalArgumentException("参数 $key[$i] 需要 JSON 对象")
++                    jsonObjectToGenericDocument(obj, nestedProps, dataTypes, nestedSchema, depth + 1)
++                }
++                builder.setPropertyDocument(key, *docs)
++            }
++            AppFunctionDataType.TYPE_STRING -> {
++                val items = Array(array.length()) { i ->
++                    val v = array.opt(i)
++                    if (v == null || v === JSONObject.NULL) throw IllegalArgumentException("参数 $key[$i] 不能为 null")
++                    v.toString()
++                }
++                builder.setPropertyString(key, *items)
++            }
++            else -> writeInferredArray(builder, key, array, dataTypes, depth)
++        }
++    }
++
++    fun writeInferredProperty(
++        builder: GenericDocument.Builder<*>,
++        key: String,
++        value: Any,
++        dataTypes: Map<String, AppFunctionDataType>,
++        depth: Int,
++    ) {
++        when (value) {
++            is Boolean -> builder.setPropertyBoolean(key, value)
++            is Int -> builder.setPropertyLong(key, value.toLong())
++            is Long -> builder.setPropertyLong(key, value)
++            is Float -> builder.setPropertyDouble(key, value.toDouble())
++            is Double -> builder.setPropertyDouble(key, value)
++            is String -> builder.setPropertyString(key, value)
++            is JSONObject -> builder.setPropertyDocument(
++                key,
++                jsonObjectToGenericDocument(value, emptyMap(), dataTypes, "", depth + 1),
++            )
++            is JSONArray -> writeInferredArray(builder, key, value, dataTypes, depth)
++            else -> builder.setPropertyString(key, value.toString())
++        }
++    }
++
++    fun writeInferredArray(
++        builder: GenericDocument.Builder<*>,
++        key: String,
++        array: JSONArray,
++        dataTypes: Map<String, AppFunctionDataType>,
++        depth: Int,
++    ) {
++        if (array.length() == 0) {
++            builder.setPropertyString(key)
++            return
++        }
++        val elements = (0 until array.length()).map { array.opt(it) }
++        when {
++            elements.all { it is Boolean } ->
++                builder.setPropertyBoolean(key, *BooleanArray(elements.size) { elements[it] as Boolean })
++            elements.all { it is Int || it is Long } ->
++                builder.setPropertyLong(key, *LongArray(elements.size) { (elements[it] as Number).toLong() })
++            elements.all { it is Number } ->
++                builder.setPropertyDouble(key, *DoubleArray(elements.size) { (elements[it] as Number).toDouble() })
++            elements.all { it is JSONObject } -> {
++                val docs = Array(elements.size) { i ->
++                    jsonObjectToGenericDocument(elements[i] as JSONObject, emptyMap(), dataTypes, "", depth + 1)
++                }
++                builder.setPropertyDocument(key, *docs)
++            }
++            else -> builder.setPropertyString(key, *Array(elements.size) { elements[it]?.toString().orEmpty() })
++        }
++    }
++}
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/context/DmpSqliteQueryMain.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/context/DmpSqliteQueryMain.kt
+index 10305714..416e64fc 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/context/DmpSqliteQueryMain.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/context/DmpSqliteQueryMain.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.agent.context
+ 
++import io.github.mangi.eta.core.readNBytesCompat
+ import android.database.Cursor
+ import android.database.sqlite.SQLiteDatabase
+ import android.database.sqlite.SQLiteException
+@@ -35,7 +36,7 @@ internal object DmpSqliteQueryMain {
+ 
+     private fun executeFromStdin(): DmpQueryResult {
+         if (Process.myUid() != 0) return DmpQueryResult.Failure("ROOT_REQUIRED")
+-        val input = System.`in`.readNBytes(DmpSqliteProtocol.MAX_INPUT_BYTES + 1)
++        val input = System.`in`.readNBytesCompat(DmpSqliteProtocol.MAX_INPUT_BYTES + 1)
+         if (input.size > DmpSqliteProtocol.MAX_INPUT_BYTES) {
+             return DmpQueryResult.Failure("DMP_INVALID_QUERY")
+         }
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/device/AgentDeviceProfile.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/device/AgentDeviceProfile.kt
+index b7020b7b..641927bd 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/device/AgentDeviceProfile.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/device/AgentDeviceProfile.kt
+@@ -44,7 +44,12 @@ internal data class AgentDeviceProfile(
+             model = Build.MODEL.orEmpty(),
+             androidRelease = Build.VERSION.RELEASE.orEmpty(),
+             sdkInt = Build.VERSION.SDK_INT,
+-            socModel = Build.SOC_MODEL.orEmpty().takeUnless { it.equals("unknown", ignoreCase = true) }.orEmpty(),
++            // Build.SOC_MODEL 是 Android 12（API 31）新增，低版本留空。
++            socModel = if (Build.VERSION.SDK_INT >= 31) {
++                Build.SOC_MODEL.orEmpty().takeUnless { it.equals("unknown", ignoreCase = true) }.orEmpty()
++            } else {
++                ""
++            },
+         )
+     }
+ }
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/overlay/AgentHapticFeedback.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/overlay/AgentHapticFeedback.kt
+index 593ce8ed..a4f4917f 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/overlay/AgentHapticFeedback.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/overlay/AgentHapticFeedback.kt
+@@ -1,5 +1,7 @@
+ package io.github.mangi.eta.agent.overlay
+ 
++import android.os.Build
++import io.github.mangi.eta.core.compatVibrator
+ import android.content.Context
+ import android.os.VibrationEffect
+ import android.os.Vibrator
+@@ -42,23 +44,28 @@ internal object AgentHapticFeedback {
+ 
+     fun perform(context: Context, type: Type) {
+         if (!isSystemHapticEnabled(context)) return
+-        val vibrator = context.getSystemService(VibratorManager::class.java)
+-            ?.defaultVibrator
+-            ?: return
++        // VibratorManager 是 Android 12（API 31）才有；旧系统回退 Vibrator。
++        val vibrator = context.compatVibrator() ?: return
+         if (!vibrator.hasVibrator()) return
+ 
+         runCatching {
+-            val supportsPrimitive = vibrator
+-                .arePrimitivesSupported(type.primitiveId)
+-                .firstOrNull() == true
+-            val effect = if (supportsPrimitive) {
+-                VibrationEffect.startComposition()
+-                    .addPrimitive(type.primitiveId, type.primitiveScale)
+-                    .compose()
++            if (Build.VERSION.SDK_INT >= 30) {
++                // 振动原语组合（arePrimitivesSupported / startComposition）是 Android 11（API 30）新增。
++                val supportsPrimitive = vibrator
++                    .arePrimitivesSupported(type.primitiveId)
++                    .firstOrNull() == true
++                val effect = if (supportsPrimitive) {
++                    VibrationEffect.startComposition()
++                        .addPrimitive(type.primitiveId, type.primitiveScale)
++                        .compose()
++                } else {
++                    VibrationEffect.createPredefined(type.fallbackEffectId)
++                }
++                vibrator.vibrate(effect)
+             } else {
+-                VibrationEffect.createPredefined(type.fallbackEffectId)
++                // Android 10 回退到预定义效果。
++                vibrator.vibrate(VibrationEffect.createPredefined(type.fallbackEffectId))
+             }
+-            vibrator.vibrate(effect)
+         }
+     }
+ 
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/overlay/ui/GestureIndicator.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/overlay/ui/GestureIndicator.kt
+index 14720c28..2d466e34 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/overlay/ui/GestureIndicator.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/overlay/ui/GestureIndicator.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.agent.overlay.ui
+ 
++import io.github.mangi.eta.core.compatClearFitInsets
+ import android.content.Context
+ import android.graphics.Canvas as AndroidCanvas
+ import android.graphics.LinearGradient
+@@ -357,7 +358,7 @@ object GestureIndicator {
+             x = 0
+             y = 0
+             windowAnimations = 0
+-            setFitInsetsTypes(0)
++            compatClearFitInsets()
+             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+         }
+         var hostRef: FallbackOverlayHost? = null
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/phone/PhoneCommandMain.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/phone/PhoneCommandMain.kt
+index 45c1f837..90d2fc5a 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/phone/PhoneCommandMain.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/phone/PhoneCommandMain.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.agent.phone
+ 
++import io.github.mangi.eta.core.readNBytesCompat
+ import android.content.Context
+ import android.os.Looper
+ import android.os.Process
+@@ -16,7 +17,7 @@ internal object PhoneCommandMain {
+         val result =
+             try {
+                 if (Process.myUid() != 0) PhoneOperation.error("ROOT_REQUIRED", "需要 Root 身份")
+-                val input = System.`in`.readNBytes(128 * 1024 + 1)
++                val input = System.`in`.readNBytesCompat(128 * 1024 + 1)
+                 if (input.size > 128 * 1024) PhoneOperation.error("PHONE_INPUT_LIMIT", "请求超过大小限制")
+                 val request = JSONObject(input.toString(Charsets.UTF_8))
+                 if (request.optInt("version") != 1)
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/phone/PhoneProviderAccess.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/phone/PhoneProviderAccess.kt
+index 78793bff..adf1c117 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/phone/PhoneProviderAccess.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/phone/PhoneProviderAccess.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.agent.phone
+ 
++import android.os.Build
+ import android.content.AttributionSource
+ import android.content.ContentProviderOperation
+ import android.content.ContentProviderResult
+@@ -66,8 +67,13 @@ internal class AppPhoneProviderAccess(
+ /** app_process 不注册 App 的 ApplicationThread，必须持有显式的外部 Provider 引用。 */
+ internal class RootPhoneProviderAccess(private val userId: Int) : PhoneProviderAccess {
+     override val callerPackage = "root"
++    // AttributionSource 是 Android 12（API 31）引入；低版本传 null，走旧版调用身份。
+     private val attribution =
+-        AttributionSource.Builder(Process.myUid()).setPackageName(callerPackage).build()
++        if (Build.VERSION.SDK_INT >= 31) {
++            AttributionSource.Builder(Process.myUid()).setPackageName(callerPackage).build()
++        } else {
++            null
++        }
+     private val manager =
+         Class.forName("android.app.ActivityManager").getMethod("getService").invoke(null)
+     private val managerType = Class.forName("android.app.IActivityManager")
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/project/ProjectRunContext.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/project/ProjectRunContext.kt
+index 8007d81f..8135a784 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/project/ProjectRunContext.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/project/ProjectRunContext.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.agent.project
+ 
++import io.github.mangi.eta.core.readNBytesCompat
+ import android.content.Context
+ import io.github.mangi.eta.agent.device.RootAccess
+ import io.github.mangi.eta.agent.terminal.ShellProcessSupervisor
+@@ -187,7 +188,7 @@ internal object ProjectInstructionLoader {
+         val sb = StringBuilder()
+         var truncated = false
+         file.inputStream().use { raw ->
+-            val bounded = raw.readNBytes(MAX_GUIDE_BYTES + 1)
++            val bounded = raw.readNBytesCompat(MAX_GUIDE_BYTES + 1)
+             val bytesToDecode = if (bounded.size > MAX_GUIDE_BYTES) {
+                 truncated = true
+                 bounded.copyOf(MAX_GUIDE_BYTES)
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/AgentExecutionService.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/AgentExecutionService.kt
+index 02f106a1..8d50f3ad 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/AgentExecutionService.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/AgentExecutionService.kt
+@@ -22,10 +22,12 @@ import io.github.mangi.eta.R
+ import io.github.mangi.eta.agent.overlay.AgentOverlayStatus
+ import io.github.mangi.eta.core.AndroidAgentLogger
+ import io.github.mangi.eta.core.safeLogType
++import io.github.mangi.eta.core.SdkCompat
+ import io.github.mangi.eta.ui.MainActivity
+ import java.util.concurrent.atomic.AtomicLong
+ 
+ /** 只在用户任务存活期间持有前台执行生命周期；进程被系统停止后不重放任务。 */
++@android.annotation.SuppressLint("NewApi")
+ internal class AgentExecutionService : Service() {
+     private val stopQueue = ExecutionStopQueue { failure ->
+         AndroidAgentLogger.warn("Execution task stop failed: type=${failure.safeLogType()}")
+@@ -85,7 +87,14 @@ internal class AgentExecutionService : Service() {
+         if (foregroundActive || startRejected) return
+         leases.attachOwner(owner)
+         try {
+-            startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
++            if (SdkCompat.atLeast34) {
++                // Android 14+：targetSdk 34 起必须显式声明前台服务类型。
++                startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
++            } else {
++                // Android 11–13：specialUse 类型是 API 34 才有的，旧系统无法识别，
++                // 用两参重载避免 IllegalArgumentException 导致 Agent / 终端全部不可用。
++                startForeground(NOTIFICATION_ID, notification())
++            }
+             foregroundActive = true
+         } catch (failure: RuntimeException) {
+             startRejected = true
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/AgentRuntimeOverlayHost.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/AgentRuntimeOverlayHost.kt
+index c874ee42..582bf0ec 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/AgentRuntimeOverlayHost.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/AgentRuntimeOverlayHost.kt
+@@ -1,5 +1,11 @@
+ package io.github.mangi.eta.agent.runtime
+ 
++import io.github.mangi.eta.core.compatClearFitInsets
++import io.github.mangi.eta.core.compatCurrentWindowInsets
++import io.github.mangi.eta.core.compatCurrentWindowBounds
++import androidx.core.view.WindowInsetsCompat
++import io.github.mangi.eta.core.compatCornerRadius
++import io.github.mangi.eta.core.SdkCompat
+ import android.content.Context
+ import android.graphics.PixelFormat
+ import android.graphics.Rect
+@@ -64,6 +70,7 @@ import top.yukonga.miuix.kmp.squircle.LocalSquircleEnabled
+  *   拖拽、磁吸、展开与收起期间 **0 次窗口尺寸重排、0 次 Surface 缓冲区重建**，从根源消除跨进程 `relayoutWindow` 的闪跳与系统升降动画干扰；
+  * - 收起态的局部点按与拖拽由完全透明不绘制（`willNotDraw = true`）的小尺寸 `touchProxyView` 接收，窗口外 100% 触摸直通下层应用。
+  */
++@android.annotation.SuppressLint("NewApi")
+ internal class AgentRuntimeOverlayHost(
+     private val serviceContext: Context,
+     private val lifecycleOwner: LifecycleOwner,
+@@ -553,12 +560,14 @@ internal class AgentRuntimeOverlayHost(
+ 
+     private fun installGlobalInsetsMonitor(fullScreenView: View) {
+         fullScreenView.setOnApplyWindowInsetsListener { _, windowInsets ->
+-            val imePx = windowInsets.getInsets(WindowInsets.Type.ime()).bottom.coerceAtLeast(0)
++            // WindowInsets.Type 是 Android 11（API 30）新增，统一用 WindowInsetsCompat。
++            val compatInsets = WindowInsetsCompat.toWindowInsetsCompat(windowInsets)
++            val imePx = compatInsets.getInsets(WindowInsetsCompat.Type.ime()).bottom.coerceAtLeast(0)
+             if (imePx != latestImeBottomPx) {
+                 latestImeBottomPx = imePx
+                 refreshViewportAndRelayout(animateShift = true)
+             } else {
+-                val nextVp = buildViewportFromWindowInsets(windowInsets)
++                val nextVp = buildViewportFromWindowInsets(compatInsets)
+                 if (nextVp != spatialState.viewport) {
+                     refreshViewportAndRelayout(animateShift = false)
+                 }
+@@ -751,7 +760,10 @@ internal class AgentRuntimeOverlayHost(
+ 
+     private fun registerResultCardBack(view: View) {
+         unregisterResultCardBack()
+-        val dispatcher = view.findOnBackInvokedDispatcher() ?: run {
++        // 系统返回回调需要 Android 13（API 33）+；低版本使用系统默认返回键处理。
++        val dispatcher: OnBackInvokedDispatcher? =
++            if (SdkCompat.atLeast33) view.findOnBackInvokedDispatcher() else null
++        if (dispatcher == null) {
+             AndroidAgentLogger.warn("Agent runtime result card back dispatcher unavailable")
+             return
+         }
+@@ -809,7 +821,7 @@ internal class AgentRuntimeOverlayHost(
+             y = 0
+             windowAnimations = 0
+             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+-            setFitInsetsTypes(0)
++            compatClearFitInsets()
+             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+         }
+     }
+@@ -827,7 +839,7 @@ internal class AgentRuntimeOverlayHost(
+             x = compact.x
+             y = compact.y
+             windowAnimations = 0
+-            setFitInsetsTypes(0)
++            compatClearFitInsets()
+             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+         }
+     }
+@@ -836,39 +848,29 @@ internal class AgentRuntimeOverlayHost(
+         val density = serviceContext.resources.displayMetrics.density.coerceAtLeast(1f)
+         val wm = (overlayContext().getSystemService(Context.WINDOW_SERVICE) as? WindowManager)
+             ?: windowManager
+-        val metrics = wm?.currentWindowMetrics
+-        if (metrics == null) {
+-            val dm = serviceContext.resources.displayMetrics
+-            return OverlayViewport(
+-                widthPx = dm.widthPixels.coerceAtLeast(1),
+-                heightPx = dm.heightPixels.coerceAtLeast(1),
+-                safeTopPx = dpToPx(28),
+-                safeBottomPx = dpToPx(24),
+-                imeBottomPx = latestImeBottomPx,
+-                density = density,
+-            )
+-        }
++        val bounds = wm?.compatCurrentWindowBounds()
++        val insets = wm?.compatCurrentWindowInsets() ?: WindowInsetsCompat.Builder().build()
+         return buildViewportFromWindowInsets(
+-            windowInsets = metrics.windowInsets,
+-            bounds = metrics.bounds,
++            windowInsets = insets,
++            bounds = bounds,
+             density = density,
+         )
+     }
+ 
+     private fun buildViewportFromWindowInsets(
+-        windowInsets: WindowInsets,
++        windowInsets: WindowInsetsCompat,
+         bounds: Rect? = (overlayContext().getSystemService(Context.WINDOW_SERVICE) as? WindowManager)
+-            ?.currentWindowMetrics?.bounds,
++            ?.compatCurrentWindowBounds(),
+         density: Float = serviceContext.resources.displayMetrics.density.coerceAtLeast(1f),
+     ): OverlayViewport {
+         val dm = serviceContext.resources.displayMetrics
+         val width = bounds?.width()?.takeIf { it > 0 } ?: dm.widthPixels.coerceAtLeast(1)
+         val height = bounds?.height()?.takeIf { it > 0 } ?: dm.heightPixels.coerceAtLeast(1)
+         val sysBars = windowInsets.getInsetsIgnoringVisibility(
+-            WindowInsets.Type.statusBars() or WindowInsets.Type.displayCutout(),
++            WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout(),
+         )
+-        val navBars = windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars())
+-        val ime = windowInsets.getInsets(WindowInsets.Type.ime()).bottom
++        val navBars = windowInsets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars())
++        val ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+         val effectiveIme = max(latestImeBottomPx, ime).coerceAtLeast(0)
+         return OverlayViewport(
+             widthPx = width,
+@@ -913,7 +915,7 @@ internal class AgentRuntimeOverlayHost(
+             ?.getDisplay(Display.DEFAULT_DISPLAY)
+         val fallback = dpToPx(FALLBACK_SCREEN_CORNER_DP).toFloat()
+         fun radius(position: Int): Float =
+-            display?.getRoundedCorner(position)?.radius?.takeIf { it > 0 }?.toFloat() ?: fallback
++            display?.compatCornerRadius(position)?.takeIf { it > 0 }?.toFloat() ?: fallback
+         return ScreenCornerRadii(
+             topLeft = radius(RoundedCorner.POSITION_TOP_LEFT),
+             topRight = radius(RoundedCorner.POSITION_TOP_RIGHT),
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/AgentRuntimePolicy.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/AgentRuntimePolicy.kt
+index 5eb6c4f4..f288eb85 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/AgentRuntimePolicy.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/AgentRuntimePolicy.kt
+@@ -4,6 +4,7 @@ import android.content.SharedPreferences
+ import io.github.mangi.eta.agent.model.provider.AgentModelClient
+ import io.github.mangi.eta.agent.model.provider.CustomBodyFilter
+ import io.github.mangi.eta.config.Prefs
++import io.github.mangi.eta.core.SdkCompat
+ import kotlinx.serialization.json.JsonArray
+ import kotlinx.serialization.json.JsonElement
+ import kotlinx.serialization.json.JsonObject
+@@ -19,7 +20,9 @@ internal object AgentRuntimePolicy {
+         val deviceSensitiveActionTools: Boolean = false,
+         val autoCompaction: Boolean = Prefs.Keys.BOOLEAN_DEFAULTS.getValue(Prefs.Keys.AGENT_AUTO_COMPACTION_ENABLED),
+         val subagentTools: Boolean = Prefs.Keys.BOOLEAN_DEFAULTS.getValue(Prefs.Keys.AGENT_SUBAGENT_ENABLED),
+-        val virtualDisplay: Boolean = Prefs.Keys.BOOLEAN_DEFAULTS.getValue(Prefs.Keys.AGENT_VIRTUAL_DISPLAY_ENABLED),
++        // 受信任虚拟屏仅 Android 14+ 可用；低版本强制关闭（适合 Android 14 及以上系统）。
++        val virtualDisplay: Boolean = SdkCompat.supportsTrustedVirtualDisplay &&
++            Prefs.Keys.BOOLEAN_DEFAULTS.getValue(Prefs.Keys.AGENT_VIRTUAL_DISPLAY_ENABLED),
+     )
+ 
+     fun permissions(preferences: SharedPreferences?): Permissions =
+@@ -33,7 +36,9 @@ internal object AgentRuntimePolicy {
+                 preferences.allowed(Prefs.Keys.AGENT_DEVICE_SENSITIVE_ACTION_TOOLS),
+             autoCompaction = preferences.allowed(Prefs.Keys.AGENT_AUTO_COMPACTION_ENABLED),
+             subagentTools = preferences.allowed(Prefs.Keys.AGENT_SUBAGENT_ENABLED),
+-            virtualDisplay = preferences.allowed(Prefs.Keys.AGENT_VIRTUAL_DISPLAY_ENABLED),
++            // 兼容分支：低版本忽略已保存的开关值，强制关闭（适合 Android 14+）。
++            virtualDisplay = SdkCompat.supportsTrustedVirtualDisplay &&
++                preferences.allowed(Prefs.Keys.AGENT_VIRTUAL_DISPLAY_ENABLED),
+         )
+ 
+     fun constrain(
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/AgentRuntimeService.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/AgentRuntimeService.kt
+index 99872362..59bce60b 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/AgentRuntimeService.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/AgentRuntimeService.kt
+@@ -1,5 +1,7 @@
+ package io.github.mangi.eta.agent.runtime
+ 
++import io.github.mangi.eta.BuildConfig
++import io.github.mangi.eta.core.SdkCompat
+ import java.util.concurrent.Executors
+ import java.util.concurrent.RejectedExecutionException
+ import android.annotation.SuppressLint
+@@ -67,6 +69,7 @@ import io.github.mangi.eta.agent.runtime.ipc.AgentWireText
+  *
+  * Hook 入口只发送请求和接收结果；模型调用、工具执行、运行状态浮窗都在本服务中完成。
+  */
++@android.annotation.SuppressLint("NewApi")
+ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegistryOwner {
+ 
+     private val lifecycleRegistry = LifecycleRegistry(this)
+@@ -698,38 +701,72 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
+         target: Messenger?,
+         result: AgentRuntimeWire.RunResult,
+     ) {
+-        runCatching {
++        if (target == null) return
++        var lastFailure: Throwable? = null
++        // 旧系统的缓存目录与 Binder 预算都可能瞬时不可用，先原样重试一次。
++        repeat(2) { attempt ->
++            val delivered = runCatching {
++                val msg = Message.obtain(null, AgentRuntimeWire.MSG_RESULT)
++                msg.data = AgentRuntimeWire.toBundle(result, cacheDir)
++                AgentWireText.send(target, msg)
++            }.onFailure { throwable ->
++                lastFailure = throwable
++                AndroidAgentLogger.warnThrottled("runtime_result_delivery_failed_$attempt") {
++                    "Agent runtime result delivery failed: attempt=$attempt, type=${throwable.safeLogType()}"
++                }
++            }.isSuccess
++            if (delivered) return
++            if (attempt == 0) {
++                // 给上一次事务的缓冲区与临时文件句柄留出回收时间。
++                runCatching { Thread.sleep(RESULT_DELIVERY_RETRY_DELAY_MS) }
++            }
++        }
++        // 退化交付：完整 JSON 与转录可能过大，先保证正文到达；历史仍在结果库中等待恢复。
++        val degraded = result.copy(
++            contextSnapshotRef = result.runId.ifBlank { result.contextSnapshotRef },
++            transcript = emptyList(),
++            contextSnapshot = null,
++        )
++        val degradedDelivered = runCatching {
+             val msg = Message.obtain(null, AgentRuntimeWire.MSG_RESULT)
+-            msg.data = AgentRuntimeWire.toBundle(result, cacheDir)
++            msg.data = AgentRuntimeWire.toDegradedBundle(degraded)
+             AgentWireText.send(target, msg)
+         }.onFailure { throwable ->
+-            AndroidAgentLogger.warnThrottled("runtime_result_delivery_failed") {
+-                "Agent runtime result delivery failed: type=${throwable.safeLogType()}"
++            lastFailure = throwable
++            AndroidAgentLogger.warnThrottled("runtime_result_degraded_failed") {
++                "Agent runtime degraded result delivery failed: type=${throwable.safeLogType()}"
+             }
+-            // 不把传输失败伪装成已交付终态；引用使新客户端保留 outbox，等待完整恢复。
+-            val fallback = AgentRuntimeWire.RunResult(
+-                result.runId,
+-                false,
+-                "",
+-                AppStrings.get(
+-                    R.string.runtime_err_result_transfer_failed,
+-                    "完整结果传输失败，已保存的历史未删除。请重新打开会话恢复。",
+-                ),
+-                contextSnapshotRef = result.runId,
+-                operation = result.operation,
+-            )
+-            try {
+-                target?.send(Message.obtain(null, AgentRuntimeWire.MSG_RESULT).apply {
+-                    data = AgentRuntimeWire.toBundle(fallback)
+-                })
+-            } catch (deliveryFailure: Exception) {
+-                AndroidAgentLogger.warnThrottled("runtime_result_failure_notice_undelivered") {
+-                    "Agent runtime result notice undelivered: type=${deliveryFailure.safeLogType()}"
+-                }
++        }.isSuccess
++        if (degradedDelivered) return
++        // 最后才告知失败，不把传输失败伪装成已交付终态。
++        val fallback = AgentRuntimeWire.RunResult(
++            result.runId,
++            false,
++            "",
++            resultTransferFailureMessage(lastFailure),
++            contextSnapshotRef = result.runId,
++            operation = result.operation,
++        )
++        try {
++            target.send(Message.obtain(null, AgentRuntimeWire.MSG_RESULT).apply {
++                data = AgentRuntimeWire.toDegradedBundle(fallback)
++            })
++        } catch (deliveryFailure: Exception) {
++            AndroidAgentLogger.warnThrottled("runtime_result_failure_notice_undelivered") {
++                "Agent runtime result notice undelivered: type=${deliveryFailure.safeLogType()}"
+             }
+         }
+     }
+ 
++    private fun resultTransferFailureMessage(failure: Throwable?): String {
++        val base = AppStrings.get(
++            R.string.runtime_err_result_transfer_failed,
++            "完整结果传输失败，已保存的历史未删除。请重新打开会话恢复。",
++        )
++        // Debug 构建附带异常类型，便于在旧系统上定位交付失败的真实原因。
++        return if (BuildConfig.DEBUG && failure != null) "$base（${failure.safeLogType()}）" else base
++    }
++
+     private fun sendRequestIngestedTo(
+         target: Messenger?,
+         runId: String,
+@@ -1208,7 +1245,12 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
+                 }
+             }
+         val options = ActivityOptions.makeBasic().apply {
+-            pendingIntentBackgroundActivityStartMode = conversationHandoffStartMode()
++            // 后台启动 Activity 的显式授权模式是 Android 14（API 34）新增的 setter。
++            // Android 11–13 上调用会抛 NoSuchMethodError，这里跳过，由通知 PendingIntent
++            // 常规的可见性豁免完成交接。
++            if (SdkCompat.supportsBackgroundActivityStartMode) {
++                pendingIntentBackgroundActivityStartMode = conversationHandoffStartMode()
++            }
+         }
+         val launched = runCatching {
+             PendingIntent.getActivity(
+@@ -1300,6 +1342,8 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
+         )
+ 
+     companion object {
++        private const val RESULT_DELIVERY_RETRY_DELAY_MS = 120L
++
+         @Volatile
+         private var activeInstance: AgentRuntimeService? = null
+ 
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/archive/AgentRuntimeResultStore.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/archive/AgentRuntimeResultStore.kt
+index c3f3960c..ea545107 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/archive/AgentRuntimeResultStore.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/archive/AgentRuntimeResultStore.kt
+@@ -56,6 +56,15 @@ internal object AgentRuntimeResultStore {
+         }
+     }
+ 
++    /** 同进程兜底读取：终态在发送前落盘，交付失败时按 runId 取回完整结果。 */
++    fun find(context: Context, runId: String): AgentRuntimeWire.CompletedRun? {
++        if (runId.isBlank()) return null
++        val appContext = context.applicationContext
++        return runBlocking(Dispatchers.IO) {
++            EtaDatabase.get(appContext).runtimeRunDao().resultByRunId(runId)?.toDomain()
++        }
++    }
++
+     fun readOwned(context: Context, runId: String, owner: String): AgentRuntimeWire.CompletedRun? = runBlocking(Dispatchers.IO) {
+         EtaDatabase.get(context.applicationContext).runtimeRunDao().ownedResult(runId, owner)?.toDomain()
+     }
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/ipc/AgentRuntimeClient.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/ipc/AgentRuntimeClient.kt
+index ce4978c6..d41f7fed 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/ipc/AgentRuntimeClient.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/ipc/AgentRuntimeClient.kt
+@@ -15,6 +15,7 @@ import java.util.concurrent.CountDownLatch
+ import java.util.concurrent.TimeUnit
+ import java.util.concurrent.atomic.AtomicReference
+ import io.github.mangi.eta.agent.runtime.archive.AgentResultMailbox
++import io.github.mangi.eta.agent.runtime.archive.AgentRuntimeResultStore
+ 
+ /**
+  * 入口进程侧的 Runtime 客户端。
+@@ -117,15 +118,17 @@ internal class AgentRuntimeClient(
+             }
+             // 最终结果或 Binder 断连负责唤醒；正常长任务不因客户端等待时长被取消。
+             resultLatch.await()
+-            return RunOutcome.Completed(
+-                resultRef.get()?.let(AgentRuntimeWire::runResultFromBundle)
+-                    ?: AgentRuntimeWire.RunResult(
+-                        "",
+-                        false,
+-                        "",
+-                        AppStrings.get(R.string.runtime_err_no_result, "Agent Runtime 未返回结果"),
+-                    ),
++            val delivered = resultRef.get()?.let { bundle ->
++                runCatching { AgentRuntimeWire.runResultFromBundle(bundle) }.getOrNull()
++            } ?: return RunOutcome.Completed(
++                AgentRuntimeWire.RunResult(
++                    "",
++                    false,
++                    "",
++                    AppStrings.get(R.string.runtime_err_no_result, "Agent Runtime 未返回结果"),
++                ),
+             )
++            return RunOutcome.Completed(recoverStoredResult(request.runId, delivered))
+         } catch (interrupted: InterruptedException) {
+             Thread.currentThread().interrupt()
+             // 等待线程被中断仅表示前端观察者脱离（例如 Activity 因返回被系统销毁），
+@@ -158,6 +161,24 @@ internal class AgentRuntimeClient(
+         }
+     }
+ 
++    /**
++     * 终态在发送前已落盘，且 Runtime 与入口同进程；交付失败时直接按 runId 取回完整结果，
++     * 避免旧系统上用户只看到半截回答加一条「完整结果传输失败」。
++     */
++    private fun recoverStoredResult(
++        runId: String,
++        result: AgentRuntimeWire.RunResult,
++    ): AgentRuntimeWire.RunResult {
++        if (result.content.isNotBlank()) return result
++        val targetRunId = runId.ifBlank { result.contextSnapshotRef }
++        if (targetRunId.isBlank()) return result
++        val stored = runCatching { AgentRuntimeResultStore.find(context, targetRunId) }.getOrNull()
++            ?: return result
++        if (stored.result.content.isBlank() && stored.result.transcript.isEmpty()) return result
++        logger.info("Agent runtime result recovered from store: run=$targetRunId")
++        return stored.result
++    }
++
+     fun cancelRun(runId: String) {
+         if (runId.isBlank()) return
+         withRuntimeMessenger(Unit) { serviceMessenger ->
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/ipc/AgentRuntimeWire.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/ipc/AgentRuntimeWire.kt
+index 716ffd2c..70ad7cf0 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/ipc/AgentRuntimeWire.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/ipc/AgentRuntimeWire.kt
+@@ -3,6 +3,8 @@ package io.github.mangi.eta.agent.runtime.ipc
+ import io.github.mangi.eta.BuildConfig
+ import io.github.mangi.eta.agent.model.AgentComposerDirectivesCodec
+ import io.github.mangi.eta.agent.model.AgentContextReference
++import io.github.mangi.eta.core.getParcelableArrayListCompat
++import io.github.mangi.eta.core.getParcelableCompat
+ import io.github.mangi.eta.agent.model.AgentContextSnapshot
+ import io.github.mangi.eta.agent.model.AssistantScreenContextProjection
+ 
+@@ -440,8 +442,8 @@ internal object AgentRuntimeWire {
+     fun incomingRunRequestFromBundle(bundle: Bundle): IncomingRunRequest {
+         val images = mutableListOf<WireImage>()
+         try {
+-            bundle.getParcelableArrayList(KEY_IMAGES, Bundle::class.java).orEmpty().forEach { image ->
+-                val descriptor = image.getParcelable(KEY_IMAGE_FD, ParcelFileDescriptor::class.java)
++            bundle.getParcelableArrayListCompat(KEY_IMAGES, Bundle::class.java).orEmpty().forEach { image ->
++                val descriptor = image.getParcelableCompat(KEY_IMAGE_FD, ParcelFileDescriptor::class.java)
+                 val reference = image.getString(KEY_IMAGE_URL)
+                     ?: image.getString(KEY_DATA_URL) // 兼容升级前仍内联 data URL 的入口进程。
+                 require((reference == null) xor (descriptor == null)) {
+@@ -496,12 +498,12 @@ internal object AgentRuntimeWire {
+ 
+     private fun duplicateImageDescriptorsForLocalSend(bundle: Bundle): Bundle {
+         val copy = Bundle(bundle)
+-        val images = bundle.getParcelableArrayList(KEY_IMAGES, Bundle::class.java) ?: return copy
++        val images = bundle.getParcelableArrayListCompat(KEY_IMAGES, Bundle::class.java).ifEmpty { return copy }
+         val copiedImages = ArrayList<Bundle>(images.size)
+         try {
+             images.forEach { image ->
+                 val imageCopy = Bundle(image)
+-                image.getParcelable(KEY_IMAGE_FD, ParcelFileDescriptor::class.java)?.let { fd ->
++                image.getParcelableCompat(KEY_IMAGE_FD, ParcelFileDescriptor::class.java)?.let { fd ->
+                     imageCopy.putParcelable(KEY_IMAGE_FD, fd.dup())
+                 }
+                 copiedImages += imageCopy
+@@ -510,7 +512,7 @@ internal object AgentRuntimeWire {
+             return copy
+         } catch (throwable: Throwable) {
+             copiedImages.forEach { image ->
+-                runCatching { image.getParcelable(KEY_IMAGE_FD, ParcelFileDescriptor::class.java)?.close() }
++                runCatching { image.getParcelableCompat(KEY_IMAGE_FD, ParcelFileDescriptor::class.java)?.close() }
+             }
+             throw throwable
+         }
+@@ -520,8 +522,8 @@ internal object AgentRuntimeWire {
+     fun closeImageDescriptors(bundle: Bundle?) {
+         bundle?.let(AgentWireText::close)
+         runCatching {
+-            bundle?.getParcelableArrayList(KEY_IMAGES, Bundle::class.java).orEmpty().forEach { image ->
+-                image.getParcelable(KEY_IMAGE_FD, ParcelFileDescriptor::class.java)?.close()
++            bundle?.getParcelableArrayListCompat(KEY_IMAGES, Bundle::class.java).orEmpty().forEach { image ->
++                image.getParcelableCompat(KEY_IMAGE_FD, ParcelFileDescriptor::class.java)?.close()
+             }
+         }
+     }
+@@ -642,7 +644,7 @@ internal object AgentRuntimeWire {
+                 customBody = decodeCustomBody(bundle.getString(KEY_CUSTOM_BODY_JSON))
+             ),
+             history = if (!readText) emptyList() else AgentWireText.read(bundle, "history_json")?.let(AgentConversationCodec::decodeTranscript)
+-                ?: bundle.getParcelableArrayList(KEY_HISTORY, Bundle::class.java).orEmpty().map { message ->
++                ?: bundle.getParcelableArrayListCompat(KEY_HISTORY, Bundle::class.java).orEmpty().map { message ->
+                 AgentModelClient.ConversationMessage(
+                     role = message.getString(KEY_ROLE).orEmpty(),
+                     content = message.getString(KEY_CONTENT).orEmpty(),
+@@ -682,8 +684,24 @@ internal object AgentRuntimeWire {
+     fun toBundle(result: RunResult, payloadDirectory: File? = null): Bundle =
+         result.toBundle(compactForDrain = false, payloadDirectory)
+ 
+-    private fun RunResult.toBundle(compactForDrain: Boolean, payloadDirectory: File? = null): Bundle = Bundle().apply {
+-        if (!compactForDrain) AgentWireText.put(this, "complete_result_json", json.encodeToString(this@toBundle), payloadDirectory)
++    /**
++     * 退化交付：不携带完整 JSON，只保留有界正文与错误。
++     * 用于完整结果打包或传输失败时，保证用户至少能看到已经生成的回答。
++     */
++    fun toDegradedBundle(result: RunResult): Bundle =
++        result.toBundle(compactForDrain = false, payloadDirectory = null, includeFullJson = false)
++
++    private fun RunResult.toBundle(
++        compactForDrain: Boolean,
++        payloadDirectory: File? = null,
++        includeFullJson: Boolean = true,
++    ): Bundle = Bundle().apply {
++        if (!compactForDrain && includeFullJson) {
++            // 序列化本身也可能失败（超长历史、内存不足），失败时退回紧凑字段而不是让整次交付失败。
++            runCatching { json.encodeToString(this@toBundle) }
++                .getOrNull()
++                ?.let { encoded -> AgentWireText.put(this, "complete_result_json", encoded, payloadDirectory) }
++        }
+         putString("operation", operation)
+         rewriteTargetMessageId?.let { putString("rewrite_target_message_id", it) }
+         if (compactForDrain && runId.isNotBlank()) {
+@@ -717,7 +735,9 @@ internal object AgentRuntimeWire {
+     }
+ 
+     fun runResultFromBundle(bundle: Bundle): RunResult =
+-        AgentWireText.read(bundle, "complete_result_json")?.let { json.decodeFromString<RunResult>(it) } ?: RunResult(
++        AgentWireText.read(bundle, "complete_result_json")
++            ?.let { encoded -> runCatching { json.decodeFromString<RunResult>(encoded) }.getOrNull() }
++            ?: RunResult(
+             contextSnapshot = AgentContextSnapshot.decode(bundle.getString("context_snapshot")),
+             contextSnapshotRef = bundle.getString("context_snapshot_ref").orEmpty(),
+             operation = bundle.getString("operation") ?: OP_CHAT,
+@@ -753,7 +773,7 @@ internal object AgentRuntimeWire {
+     }
+ 
+     fun completedRunsFromBundle(bundle: Bundle): List<CompletedRun> =
+-        bundle.getParcelableArrayList(KEY_RESULTS, Bundle::class.java)
++        bundle.getParcelableArrayListCompat(KEY_RESULTS, Bundle::class.java)
+             .orEmpty()
+             .map(::completedRunFromBundle)
+ 
+@@ -774,7 +794,7 @@ internal object AgentRuntimeWire {
+     }
+ 
+     fun activeRunsFromBundle(bundle: Bundle): List<ActiveRunSnapshot> =
+-        bundle.getParcelableArrayList("active_runs", Bundle::class.java).orEmpty().mapNotNull { item ->
++        bundle.getParcelableArrayListCompat("active_runs", Bundle::class.java).orEmpty().mapNotNull { item ->
+             val runId = runIdFromBundle(item).takeIf(String::isNotBlank) ?: return@mapNotNull null
+             ActiveRunSnapshot(
+                 runId = runId,
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/ipc/AgentWireText.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/ipc/AgentWireText.kt
+index 7e2048b9..95282f14 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/ipc/AgentWireText.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/runtime/ipc/AgentWireText.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.agent.runtime.ipc
+ 
++import io.github.mangi.eta.core.getParcelableCompat
+ import android.os.Binder
+ import android.os.Message
+ import android.os.Messenger
+@@ -14,47 +15,73 @@ internal object AgentWireText {
+     private const val SIZE_SUFFIX = "_eta_text_bytes"
+     // 单次物化的内存保护，超过时拒绝交付，不截断已落盘的历史。
+     private const val MAX_TRANSFER_BYTES = 64L * 1024 * 1024
++    // 文件通道不可用时退化为内联字符串的上限。Runtime 与入口在同进程，
++    // Bundle 不经过 Parcel，内联文本不受 Binder 事务预算限制。
++    private const val MAX_INLINE_FALLBACK_CHARS = 512 * 1024
+ 
+     fun put(bundle: Bundle, key: String, text: String, directory: File?) {
+         if (directory == null || text.length <= INLINE_CHARS) {
+             bundle.putString(key, text)
+             return
+         }
+-        require(text.length <= MAX_TRANSFER_BYTES) { "历史传输超过单次内存预算，原始记录仍保留" }
+-        val bytes = text.toByteArray(Charsets.UTF_8)
+-        require(bytes.size <= MAX_TRANSFER_BYTES) { "历史传输超过单次内存预算，原始记录仍保留" }
++        val bytes = if (text.length <= MAX_TRANSFER_BYTES) text.toByteArray(Charsets.UTF_8) else null
++        val descriptor = bytes
++            ?.takeIf { it.size <= MAX_TRANSFER_BYTES }
++            ?.let { payload -> openTransferFile(payload, directory) }
++        if (descriptor == null || bytes == null) {
++            // 旧系统上缓存目录不可写、空间不足或 unlink 失败时，原实现直接抛异常，
++            // 整次终态交付失败。这里退化为内联字符串；超上限则放弃完整 JSON，
++            // 由调用方使用紧凑字段并依赖结果库恢复。
++            if (text.length <= MAX_INLINE_FALLBACK_CHARS) bundle.putString(key, text)
++            return
++        }
++        bundle.putParcelable(key + FD_SUFFIX, descriptor)
++        bundle.putLong(key + SIZE_SUFFIX, bytes.size.toLong())
++    }
++
++    private fun openTransferFile(payload: ByteArray, directory: File): ParcelFileDescriptor? = runCatching {
+         val file = File.createTempFile("eta-context-", ".json", directory)
+         try {
+-            file.outputStream().use { it.write(bytes) }
+-            val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+-            bundle.putParcelable(key + FD_SUFFIX, descriptor)
+-            bundle.putLong(key + SIZE_SUFFIX, bytes.size.toLong())
++            file.outputStream().use { it.write(payload) }
++            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+         } finally {
+-            check(file.delete()) { "Cannot unlink history transfer file" }
++            // 描述符已打开，目录项可以立刻取消链接；删除失败不影响本次交付。
++            runCatching { file.delete() }
+         }
+-    }
++    }.getOrNull()
+ 
+     fun hasDescriptor(bundle: Bundle, key: String): Boolean = bundle.containsKey(key + FD_SUFFIX)
+ 
+     fun read(bundle: Bundle, key: String): String? {
+-        val descriptor = bundle.getParcelable(key + FD_SUFFIX, ParcelFileDescriptor::class.java)
+-            ?: return bundle.getString(key)
++        val descriptor = runCatching {
++            bundle.getParcelableCompat(key + FD_SUFFIX, ParcelFileDescriptor::class.java)
++        }.getOrNull() ?: return bundle.getString(key)
+         bundle.remove(key + FD_SUFFIX)
+-        return ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
+-            val size = bundle.getLong(key + SIZE_SUFFIX, -1)
+-            require(size in 0..MAX_TRANSFER_BYTES && descriptor.statSize == size) {
+-                "Invalid history transfer descriptor"
+-            }
+-            val bytes = ByteArray(size.toInt())
+-            var offset = 0
+-            while (offset < bytes.size) {
+-                val read = input.read(bytes, offset, bytes.size - offset)
+-                check(read > 0) { "Incomplete history transfer" }
+-                offset += read
+-            }
+-            check(input.read() == -1) { "History transfer size mismatch" }
+-            bytes.toString(Charsets.UTF_8)
++        // 长度元数据与实际描述符不一致属于损坏数据，按上游语义拒绝并关闭描述符；
++        // 只有平台读取异常才退化为内联文本，避免结果丢失。
++        val declaredSize = bundle.getLong(key + SIZE_SUFFIX, -1)
++        val actualSize = runCatching { descriptor.statSize }.getOrNull()
++        if (declaredSize !in 0..MAX_TRANSFER_BYTES || actualSize != declaredSize) {
++            runCatching { descriptor.close() }
++            bundle.remove(key + SIZE_SUFFIX)
++            throw IllegalArgumentException("Invalid history transfer descriptor")
+         }
++        val text = runCatching {
++            ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
++                val size = declaredSize
++                val bytes = ByteArray(size.toInt())
++                var offset = 0
++                while (offset < bytes.size) {
++                    val read = input.read(bytes, offset, bytes.size - offset)
++                    check(read > 0) { "Incomplete history transfer" }
++                    offset += read
++                }
++                check(input.read() == -1) { "History transfer size mismatch" }
++                bytes.toString(Charsets.UTF_8)
++            }
++        }.getOrNull()
++        // 描述符不可读时退回内联文本，绝不因传输层异常让整次结果丢失。
++        return text ?: bundle.getString(key)
+     }
+ 
+     /** 同进程 Messenger 不经过 Parcel；必须显式复制接收端的描述符所有权。 */
+@@ -67,7 +94,17 @@ internal object AgentWireText {
+                 val copy = Bundle(original)
+                 localCopy = copy
+                 original.keySet().filter { it.endsWith(FD_SUFFIX) }.forEach { key ->
+-                    copy.putParcelable(key, original.getParcelable(key, ParcelFileDescriptor::class.java)!!.dup())
++                    val descriptor = runCatching {
++                        original.getParcelableCompat(key, ParcelFileDescriptor::class.java)
++                    }.getOrNull()
++                    val duplicated = descriptor?.let { runCatching { it.dup() }.getOrNull() }
++                    if (duplicated != null) {
++                        copy.putParcelable(key, duplicated)
++                    } else {
++                        // 拿不到副本时移除描述符，接收端会退回内联文本而不是空结果。
++                        copy.remove(key)
++                        copy.remove(key.removeSuffix(FD_SUFFIX) + SIZE_SUFFIX)
++                    }
+                 }
+                 message.data = copy
+             }
+@@ -81,7 +118,9 @@ internal object AgentWireText {
+ 
+     fun close(bundle: Bundle) {
+         bundle.keySet().filter { it.endsWith(FD_SUFFIX) }.forEach { key ->
+-            bundle.getParcelable(key, ParcelFileDescriptor::class.java)?.close()
++            runCatching {
++                bundle.getParcelableCompat(key, ParcelFileDescriptor::class.java)?.close()
++            }
+             bundle.remove(key)
+         }
+     }
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/scheduler/ScheduledTaskAlarmScheduler.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/scheduler/ScheduledTaskAlarmScheduler.kt
+index c1edbdc5..338e4df6 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/scheduler/ScheduledTaskAlarmScheduler.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/scheduler/ScheduledTaskAlarmScheduler.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.agent.scheduler
+ 
++import io.github.mangi.eta.core.SdkCompat
+ import android.app.AlarmManager
+ import android.app.PendingIntent
+ import android.content.Context
+@@ -15,6 +16,7 @@ import io.github.mangi.eta.data.repository.ScheduledTaskRepository
+  * Doze 配额（实测 Android 17 `allow_while_idle_quota=72/h`）。进程被杀或重启后，
+  * 由闹钟冷启动或系统广播重新同步。
+  */
++@android.annotation.SuppressLint("NewApi")
+ internal object ScheduledTaskAlarmScheduler {
+     const val ACTION_ALARM_FIRE = "io.github.mangi.eta.action.SCHEDULED_TASK_ALARM"
+     private const val REQUEST_CODE = 20401
+@@ -33,7 +35,10 @@ internal object ScheduledTaskAlarmScheduler {
+         }
+ 
+         val triggerAt = maxOf(nextTask.nextRunAt, nowMs + MIN_FUTURITY_MS)
+-        val canExact = runCatching { alarmManager.canScheduleExactAlarms() }.getOrDefault(false)
++        // canScheduleExactAlarms 是 Android 12（API 31）新增的。
++        // Android 11 没有精确闹钟权限模型，setExact* 本来就可直接使用，这里直接视为可用。
++        val canExact = SdkCompat.supportsExactAlarmApi &&
++            runCatching { alarmManager.canScheduleExactAlarms() }.getOrDefault(false)
+         try {
+             if (canExact) {
+                 alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/scheduler/ScheduledTaskHealthChecker.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/scheduler/ScheduledTaskHealthChecker.kt
+index b7301742..c4e17d4b 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/scheduler/ScheduledTaskHealthChecker.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/scheduler/ScheduledTaskHealthChecker.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.agent.scheduler
+ 
++import io.github.mangi.eta.core.SdkCompat
+ import android.app.AlarmManager
+ import android.app.NotificationManager
+ import android.content.Context
+@@ -26,6 +27,7 @@ internal data class ScheduledTaskHealthSnapshot(
+         get() = !canScheduleExactAlarms || !ignoringBatteryOptimizations
+ }
+ 
++@android.annotation.SuppressLint("NewApi")
+ internal object ScheduledTaskHealthChecker {
+     fun inspect(context: Context): ScheduledTaskHealthSnapshot {
+         val appContext = context.applicationContext
+@@ -33,7 +35,10 @@ internal object ScheduledTaskHealthChecker {
+         val powerManager = appContext.getSystemService(PowerManager::class.java)
+         val notificationManager = appContext.getSystemService(NotificationManager::class.java)
+ 
+-        val exactAlarm = runCatching { alarmManager?.canScheduleExactAlarms() == true }.getOrDefault(false)
++        // Android 11（API < 31）没有精确闹钟权限，也不存在对应设置页，视为健康，
++        // 避免给出无法修复的提示（ACTION_REQUEST_SCHEDULE_EXACT_ALARM 是 API 31 才有）。
++        val exactAlarm = !SdkCompat.supportsExactAlarmApi ||
++            runCatching { alarmManager?.canScheduleExactAlarms() == true }.getOrDefault(false)
+         val batteryUnrestricted = runCatching {
+             powerManager?.isIgnoringBatteryOptimizations(appContext.packageName) == true
+         }.getOrDefault(false)
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/terminal/TerminalRuntime.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/terminal/TerminalRuntime.kt
+index ea818081..5a8ae00a 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/terminal/TerminalRuntime.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/terminal/TerminalRuntime.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.agent.terminal
+ 
++import io.github.mangi.eta.core.isPublicStorageGranted
+ import android.content.Context
+ import io.github.mangi.eta.core.AndroidAgentLogger
+ import io.github.mangi.eta.agent.device.RootAccess
+@@ -51,7 +52,7 @@ internal object TerminalRuntime {
+     }
+ 
+     val rootAvailable: Boolean get() = RootAccess.isGranted
+-    val publicStorageGranted: Boolean get() = appContext != null && android.os.Environment.isExternalStorageManager()
++    val publicStorageGranted: Boolean get() = appContext != null && isPublicStorageGranted()
+     val nativeLibraryDir: File? get() = appContext?.applicationInfo?.nativeLibraryDir?.let(::File)
+     val userWorkspacePath: String get() = appContext?.let {
+         TerminalPrivateStorage.workspace(it.filesDir).absolutePath
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/tool/device/AppInspectionTool.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/tool/device/AppInspectionTool.kt
+index 51b7d8e2..dc87099f 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/tool/device/AppInspectionTool.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/tool/device/AppInspectionTool.kt
+@@ -1,14 +1,17 @@
+ package io.github.mangi.eta.agent.tool.device
+ 
++import android.os.Build
+ import android.Manifest
+ import android.content.Context
+ import android.content.pm.PackageInfo
+ import android.content.pm.PackageManager
+ import io.github.mangi.eta.agent.device.DeviceToolContract
++import io.github.mangi.eta.core.SdkCompat
+ import org.json.JSONArray
+ import org.json.JSONObject
+ 
+ /** 包详情通过当前用户的 PackageManager 读取，权限列表单独分页。 */
++@android.annotation.SuppressLint("NewApi")
+ internal class AppInspectionTool(private val context: Context) {
+     fun inspect(args: JSONObject): JSONObject {
+         val userId = DeviceToolContract.appUserId(context)
+@@ -23,10 +26,16 @@ internal class AppInspectionTool(private val context: Context) {
+             return DeviceToolContract.failure("INVALID_ARGUMENT", "权限偏移必须非负，permission_limit 必须在 1 到 200 之间")
+         }
+         val manager = context.packageManager
++        val packageFlags = PackageManager.GET_PERMISSIONS or PackageManager.MATCH_DISABLED_COMPONENTS
+         val info = try {
+-            manager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(
+-                (PackageManager.GET_PERMISSIONS or PackageManager.MATCH_DISABLED_COMPONENTS).toLong(),
+-            ))
++            // PackageInfoFlags 是 Android 13（API 33）引入的；11/12 必须用 int flags 旧重载，
++            // 否则 NoClassDefFoundError 会直接打断工具调用。
++            if (SdkCompat.supportsPackageFlags) {
++                manager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(packageFlags.toLong()))
++            } else {
++                @Suppress("DEPRECATION")
++                manager.getPackageInfo(packageName, packageFlags)
++            }
+         } catch (_: PackageManager.NameNotFoundException) {
+             val allVisible = context.checkSelfPermission(Manifest.permission.QUERY_ALL_PACKAGES) == PackageManager.PERMISSION_GRANTED
+             return DeviceToolContract.failure(
+@@ -68,6 +77,15 @@ internal class AppInspectionTool(private val context: Context) {
+     }
+ 
+     private fun installSource(manager: PackageManager, packageName: String): JSONObject = try {
++        if (Build.VERSION.SDK_INT < 30) {
++            // getInstallSourceInfo 是 Android 11（API 30）新增；Android 10 仅能获取安装来源包名。
++            @Suppress("DEPRECATION")
++            return JSONObject()
++                .put("available", true)
++                .put("installing_package", manager.getInstallerPackageName(packageName) ?: JSONObject.NULL)
++                .put("initiating_package", JSONObject.NULL)
++                .put("originating_package", JSONObject.NULL)
++        }
+         val source = manager.getInstallSourceInfo(packageName)
+         JSONObject().put("available", true)
+             .put("installing_package", source.installingPackageName ?: JSONObject.NULL)
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/tool/device/AppLaunchTools.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/tool/device/AppLaunchTools.kt
+index 544a78dc..f7dcdd00 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/tool/device/AppLaunchTools.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/tool/device/AppLaunchTools.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.agent.tool.device
+ 
++import io.github.mangi.eta.core.SdkCompat
+ import android.content.Context
+ import android.content.Intent
+ import android.content.pm.ApplicationInfo
+@@ -18,6 +19,7 @@ import org.json.JSONObject
+ /**
+  * 负责应用检索、应用启动（含虚拟屏/主屏路由与窗口确认）、URI 跳转以及将虚拟屏应用移交主屏展示。
+  */
++@android.annotation.SuppressLint("NewApi")
+ internal class AppLaunchTools(
+     private val logger: AgentLogger,
+     private val requireContext: () -> Context,
+@@ -313,10 +315,14 @@ internal class AppLaunchTools(
+         val context = requireContext()
+         val packageManager = context.packageManager
+         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+-        val resolveInfos = packageManager.queryIntentActivities(
+-            intent,
+-            PackageManager.ResolveInfoFlags.of(0L),
+-        )
++        // ResolveInfoFlags 是 Android 13（API 33）引入的；11/12 上此调用会抛
++        // NoClassDefFoundError，导致"启动应用"工具整体失效，这里走旧重载。
++        val resolveInfos = if (SdkCompat.supportsPackageFlags) {
++            packageManager.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0L))
++        } else {
++            @Suppress("DEPRECATION")
++            packageManager.queryIntentActivities(intent, 0)
++        }
+         val apps = linkedMapOf<String, AppInfo>()
+         resolveInfos.forEach { resolveInfo ->
+             val activityInfo = resolveInfo.activityInfo ?: return@forEach
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/tool/device/DeviceStateMutations.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/tool/device/DeviceStateMutations.kt
+index a67017f8..cbe81d49 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/tool/device/DeviceStateMutations.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/tool/device/DeviceStateMutations.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.agent.tool.device
+ 
++import io.github.mangi.eta.core.getApplicationInfoCompat
+ import android.content.Context
+ import android.content.pm.ApplicationInfo
+ import android.content.pm.PackageManager
+@@ -127,7 +128,7 @@ internal class DeviceStateMutations(
+     }
+ 
+     private fun readApplicationState(packageName: String, action: String): Boolean? = try {
+-        val info = context.packageManager.getApplicationInfo(packageName, PackageManager.ApplicationInfoFlags.of(0L))
++        val info = context.packageManager.getApplicationInfoCompat(packageName, 0)
+         if (action == "force_stop") info.flags and ApplicationInfo.FLAG_STOPPED != 0 else info.enabled
+     } catch (_: PackageManager.NameNotFoundException) {
+         null
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/tool/personal/AgentPersonalContextTools.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/tool/personal/AgentPersonalContextTools.kt
+index 28f6c702..30f06a6b 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/tool/personal/AgentPersonalContextTools.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/tool/personal/AgentPersonalContextTools.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.agent.tool.personal
+ 
++import io.github.mangi.eta.core.getApplicationInfoCompat
+ import android.app.AppOpsManager
+ import android.app.KeyguardManager
+ import android.app.NotificationManager
+@@ -145,7 +146,7 @@ internal class AgentPersonalContextTools(private val context: Context) {
+     }
+ 
+     private fun appName(packageName: String): String = runCatching {
+-        val info = context.packageManager.getApplicationInfo(packageName, PackageManager.ApplicationInfoFlags.of(0))
++        val info = context.packageManager.getApplicationInfoCompat(packageName, 0)
+         context.packageManager.getApplicationLabel(info).toString()
+     }.getOrDefault(packageName)
+ 
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/virtualdisplay/VirtualDisplayCommandMain.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/virtualdisplay/VirtualDisplayCommandMain.kt
+index 214d355e..026d9a5e 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/virtualdisplay/VirtualDisplayCommandMain.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/virtualdisplay/VirtualDisplayCommandMain.kt
+@@ -65,6 +65,7 @@ internal object VirtualDisplaySurfaceRegistry {
+  * 2. action="move_to_main"：查找指定 displayId 或 packageName 的 RootTask 并调用
+  *    IActivityTaskManager.moveRootTaskToDisplay 迁移至物理主屏（DEFAULT_DISPLAY）。
+  */
++@android.annotation.SuppressLint("NewApi")
+ internal object VirtualDisplayCommandMain {
+     const val READY_PREFIX = "ETA_VD_READY:"
+     const val RESULT_PREFIX = "ETA_VD_RESULT:"
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/virtualdisplay/VirtualDisplayController.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/virtualdisplay/VirtualDisplayController.kt
+index 925dd16b..6f1e8758 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/virtualdisplay/VirtualDisplayController.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/virtualdisplay/VirtualDisplayController.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.agent.virtualdisplay
+ 
++import io.github.mangi.eta.core.SdkCompat
+ import android.app.ActivityOptions
+ import android.content.Context
+ import android.content.Intent
+@@ -45,6 +46,7 @@ import org.lsposed.hiddenapibypass.HiddenApiBypass
+  * - 展开态（画廊装裱视窗 / 用户手动接管）提升至 ~30fps 实时更新；
+  * - Agent 调用 observe_screen(include_screenshot=true) 时直接提取最新原尺寸 Bitmap，无需等待无障碍截图冷却。
+  */
++@android.annotation.SuppressLint("NewApi")
+ internal object VirtualDisplayController {
+ 
+     private val lock = Any()
+@@ -690,6 +692,9 @@ internal object VirtualDisplayController {
+         height: Int,
+         densityDpi: Int,
+     ): VirtualDisplay? = runCatching {
++        // Android 11–13 没有 VirtualDisplayConfig 与 FLAG_TRUSTED，
++        // 虚拟屏能力整体关闭，直接回退主屏执行（适合 Android 14 及以上系统）。
++        if (!SdkCompat.supportsTrustedVirtualDisplay) return@runCatching null
+         runCatching { HiddenApiBypass.addHiddenApiExemptions("Landroid/hardware/display/") }
+         val dm = appContext.getSystemService(DisplayManager::class.java) ?: return@runCatching null
+         val config = VirtualDisplayConfig.Builder(
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/voice/AssistantControlClient.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/voice/AssistantControlClient.kt
+index 744a8d59..068e645a 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/voice/AssistantControlClient.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/voice/AssistantControlClient.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.agent.voice
+ 
++import io.github.mangi.eta.core.SdkCompat
+ import android.app.BroadcastOptions
+ import android.content.BroadcastReceiver
+ import android.content.Context
+@@ -49,20 +50,35 @@ internal object AssistantControlClient {
+         }
+ 
+         try {
+-            // Android 14 起广播默认不附带发送者 UID，system_server 后端必须核验发送者身份。
+-            val options = BroadcastOptions.makeBasic()
+-                .setShareIdentityEnabled(true)
+-                .toBundle()
+-            appContext.sendOrderedBroadcast(
+-                intent,
+-                null,
+-                options,
+-                resultReceiver,
+-                mainHandler,
+-                AssistantControlProtocol.RESULT_UNAVAILABLE,
+-                null,
+-                null,
+-            )
++            if (SdkCompat.atLeast34) {
++                // Android 14 起广播默认不附带发送者 UID，system_server 后端必须核验发送者身份。
++                val options = BroadcastOptions.makeBasic()
++                    .setShareIdentityEnabled(true)
++                    .toBundle()
++                appContext.sendOrderedBroadcast(
++                    intent,
++                    null,
++                    options,
++                    resultReceiver,
++                    mainHandler,
++                    AssistantControlProtocol.RESULT_UNAVAILABLE,
++                    null,
++                    null,
++                )
++            } else {
++                // BroadcastOptions#setShareIdentityEnabled 是 Android 14（API 34）新增；
++                // Android 10–13 走旧重载，发送方由接收端协议校验兜底。
++                @Suppress("DEPRECATION")
++                appContext.sendOrderedBroadcast(
++                    intent,
++                    null,
++                    resultReceiver,
++                    mainHandler,
++                    AssistantControlProtocol.RESULT_UNAVAILABLE,
++                    null,
++                    null,
++                )
++            }
+         } catch (_: RuntimeException) {
+             if (onResult != null) {
+                 mainHandler.post { onResult(SyncStatus.UNAVAILABLE) }
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/voice/EtaAssistantOverlayService.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/voice/EtaAssistantOverlayService.kt
+index ba60ee67..454e5db3 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/voice/EtaAssistantOverlayService.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/voice/EtaAssistantOverlayService.kt
+@@ -1,5 +1,7 @@
+ package io.github.mangi.eta.agent.voice
+ 
++import io.github.mangi.eta.core.compatClearFitInsets
++import io.github.mangi.eta.core.SdkCompat
+ import io.github.mangi.eta.data.model.TtsProvider
+ import io.github.mangi.eta.data.model.SpeechSettings
+ import io.github.mangi.eta.data.repository.SpeechSettingsRepository
+@@ -100,6 +102,7 @@ import io.github.mangi.eta.agent.voice.tts.SpeechPlaybackController
+  * 系统助理会话承接电源键入口并采集上下文；这里固定使用全屏 TYPE_APPLICATION_OVERLAY，
+  * 让输入法、动画和厂商助手式浮窗拥有同一个窗口生命周期。
+  */
++@android.annotation.SuppressLint("NewApi")
+ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
+     private val lifecycleRegistry = LifecycleRegistry(this)
+     private val savedStateRegistryController = SavedStateRegistryController.create(this)
+@@ -456,7 +459,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
+         ).apply {
+             gravity = Gravity.BOTTOM or Gravity.START
+             dimAmount = 0f
+-            setFitInsetsTypes(0)
++            compatClearFitInsets()
+             layoutInDisplayCutoutMode =
+                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING or
+@@ -488,7 +491,9 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
+ 
+     private fun registerSystemBackCallback(view: View) {
+         unregisterSystemBackCallback()
+-        val dispatcher = view.findOnBackInvokedDispatcher()
++        // 系统返回回调需要 Android 13（API 33）+；低版本使用系统默认返回键处理。
++        val dispatcher: OnBackInvokedDispatcher? =
++            if (SdkCompat.atLeast33) view.findOnBackInvokedDispatcher() else null
+         if (dispatcher == null) {
+             AndroidAgentLogger.warn("Eta assistant overlay back dispatcher unavailable")
+             return
+@@ -904,7 +909,10 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
+             creatorOptions.toBundle(),
+         )
+         val senderOptions = ActivityOptions.makeBasic().apply {
+-            pendingIntentBackgroundActivityStartMode = conversationHandoffStartMode()
++            // 同 creatorOptions：该 setter 属于 Android 14+，低版本不可调用。
++            if (SdkCompat.supportsBackgroundActivityStartMode) {
++                pendingIntentBackgroundActivityStartMode = conversationHandoffStartMode()
++            }
+         }
+         runCatching { pendingIntent.send(this, 0, null, null, null, null, senderOptions.toBundle()) }
+             .onFailure {
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/voice/EtaRecognitionService.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/voice/EtaRecognitionService.kt
+index 01c6e77c..c7f566a7 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/voice/EtaRecognitionService.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/voice/EtaRecognitionService.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.agent.voice
+ 
++import io.github.mangi.eta.core.SdkCompat
+ import android.content.Intent
+ import android.os.Bundle
+ import android.os.Handler
+@@ -112,16 +113,18 @@ class EtaRecognitionService : RecognitionService() {
+         override fun onEvent(eventType: Int, params: Bundle) = Unit
+ 
+         override fun onSegmentResults(segmentResults: Bundle) {
+-            runCatching { callback.segmentResults(segmentResults) }
++            // 分段识别是 Android 13（API 33）新增回调，低版本直接忽略。
++            if (SdkCompat.atLeast33) runCatching { callback.segmentResults(segmentResults) }
+         }
+ 
+         override fun onEndOfSegmentedSession() {
+-            runCatching { callback.endOfSegmentedSession() }
++            if (SdkCompat.atLeast33) runCatching { callback.endOfSegmentedSession() }
+             releaseRecognizer(callback)
+         }
+ 
+         override fun onLanguageDetection(results: Bundle) {
+-            runCatching { callback.languageDetection(results) }
++            // 语种检测是 Android 14（API 34）新增回调。
++            if (SdkCompat.atLeast34) runCatching { callback.languageDetection(results) }
+         }
+     }
+ }
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/voice/EtaVoiceInteractionSession.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/voice/EtaVoiceInteractionSession.kt
+index 0a0fc2ed..e8f20582 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/voice/EtaVoiceInteractionSession.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/voice/EtaVoiceInteractionSession.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.agent.voice
+ 
++import io.github.mangi.eta.core.getParcelableArrayListCompat
+ import android.content.BroadcastReceiver
+ import android.content.ComponentName
+ import android.content.Context
+@@ -51,7 +52,7 @@ internal class EtaVoiceInteractionSession(context: Context) : VoiceInteractionSe
+         shown = false
+         screenContext = EtaAssistantScreenContexts.begin(
+             showFlags,
+-            args?.getParcelableArrayList(KEY_FOREGROUND_ACTIVITIES, ComponentName::class.java).orEmpty(),
++            args?.getParcelableArrayListCompat(KEY_FOREGROUND_ACTIVITIES, ComponentName::class.java).orEmpty(),
+         )
+     }
+ 
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/voice/asr/SystemSpeechRecognizer.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/voice/asr/SystemSpeechRecognizer.kt
+index 9a14bf2e..28a53329 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/voice/asr/SystemSpeechRecognizer.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/voice/asr/SystemSpeechRecognizer.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.agent.voice.asr
+ 
++import io.github.mangi.eta.core.SdkCompat
+ import android.content.ComponentName
+ import android.content.Context
+ import android.content.Intent
+@@ -10,12 +11,15 @@ import android.provider.Settings
+ import android.speech.RecognitionService
+ import android.speech.SpeechRecognizer
+ 
++@android.annotation.SuppressLint("NewApi")
+ internal object SystemSpeechRecognizer {
+     fun create(context: Context): SpeechRecognizer? {
+         val appContext = context.applicationContext
+         resolveExternalService(appContext)?.let { component ->
+             return SpeechRecognizer.createSpeechRecognizer(appContext, component)
+         }
++        // 端侧语音识别是 Android 12（API 31）才有的接口。
++        if (!SdkCompat.atLeast31) return null
+         return if (SpeechRecognizer.isOnDeviceRecognitionAvailable(appContext)) {
+             SpeechRecognizer.createOnDeviceSpeechRecognizer(appContext)
+         } else {
+@@ -28,10 +32,20 @@ internal object SystemSpeechRecognizer {
+             context.contentResolver,
+             VOICE_RECOGNITION_SERVICE,
+         )?.let(ComponentName::unflattenFromString)
+-        val services = context.packageManager.queryIntentServices(
+-            Intent(RecognitionService.SERVICE_INTERFACE),
+-            PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong()),
+-        )
++        // Android 11/12 没有 ResolveInfoFlags（API 33），改用 int flags 旧重载，
++        // 否则选择语音识别服务会直接崩溃。
++        val services = if (SdkCompat.supportsPackageFlags) {
++            context.packageManager.queryIntentServices(
++                Intent(RecognitionService.SERVICE_INTERFACE),
++                PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong()),
++            )
++        } else {
++            @Suppress("DEPRECATION")
++            context.packageManager.queryIntentServices(
++                Intent(RecognitionService.SERVICE_INTERFACE),
++                PackageManager.MATCH_ALL,
++            )
++        }
+         return selectExternalService(services, context.packageName, configured)
+     }
+ 
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/voice/audio/SpeechPcmOutput.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/voice/audio/SpeechPcmOutput.kt
+index 01fcabf1..9cad6487 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/voice/audio/SpeechPcmOutput.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/voice/audio/SpeechPcmOutput.kt
+@@ -1,5 +1,7 @@
+ package io.github.mangi.eta.agent.voice.audio
+ 
++import android.os.Build
++
+ import android.media.AudioAttributes
+ import android.media.AudioFormat
+ import android.media.AudioTrack
+@@ -53,7 +55,8 @@ internal class SpeechPcmOutput : SpeechAudioOutput {
+         if (finished) return
+         // 短音频可能永远填不满启动阈值，结束输入时按实际帧数启动，不补静音或截掉正文。
+         if (!started && frames > 0) {
+-            audio.setStartThresholdInFrames(frames.toInt())
++            // 该接口是 Android 12（API 31）引入；低版本直接播放。
++            if (Build.VERSION.SDK_INT >= 31) audio.setStartThresholdInFrames(frames.toInt())
+             audio.play()
+             started = true
+         }
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/voice/ui/EtaAssistantEdgeGlow.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/voice/ui/EtaAssistantEdgeGlow.kt
+index 37c3b59b..d684156f 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/voice/ui/EtaAssistantEdgeGlow.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/voice/ui/EtaAssistantEdgeGlow.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.agent.voice.ui
+ 
++import io.github.mangi.eta.core.compatCornerRadius
+ import android.content.Context
+ import android.graphics.BlurMaskFilter
+ import android.graphics.LinearGradient
+@@ -93,10 +94,8 @@ private fun rememberBottomCornerRadiiPx(): Pair<Float, Float> {
+     return remember(context, fallbackPx) {
+         val display = (context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager)
+             ?.getDisplay(Display.DEFAULT_DISPLAY)
+-        val bottomLeft = display?.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_LEFT)
+-            ?.radius?.takeIf { it > 0 }?.toFloat() ?: fallbackPx
+-        val bottomRight = display?.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_RIGHT)
+-            ?.radius?.takeIf { it > 0 }?.toFloat() ?: fallbackPx
++        val bottomLeft = display?.compatCornerRadius(RoundedCorner.POSITION_BOTTOM_LEFT)?.takeIf { it > 0 }?.toFloat() ?: fallbackPx
++        val bottomRight = display?.compatCornerRadius(RoundedCorner.POSITION_BOTTOM_RIGHT)?.takeIf { it > 0 }?.toFloat() ?: fallbackPx
+         bottomLeft to bottomRight
+     }
+ }
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/voice/ui/EtaAssistantWave.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/voice/ui/EtaAssistantWave.kt
+index 51f21aa3..0dde229d 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/voice/ui/EtaAssistantWave.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/voice/ui/EtaAssistantWave.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.agent.voice.ui
+ 
++import io.github.mangi.eta.core.SdkCompat
+ import android.content.Context
+ import android.graphics.BitmapFactory
+ import android.graphics.BitmapShader
+@@ -47,6 +48,8 @@ internal fun EtaAssistantWave(
+     val currentLevel by rememberUpdatedState(level)
+     val effect by produceState<EtaWaveEffect?>(null) {
+         value = withContext(Dispatchers.IO) {
++            // RuntimeShader 是 Android 13（API 33）才有的；低版本不创建波形特效。
++            if (!SdkCompat.atLeast33) return@withContext null
+             try {
+                 EtaWaveEffect(context)
+             } catch (error: Exception) {
+@@ -122,6 +125,7 @@ internal fun EtaAssistantWave(
+ }
+ 
+ /** 只播放打包资源中的数值轨道，不执行资源里的脚本。 */
++@android.annotation.SuppressLint("NewApi")
+ internal class EtaWaveEffect(context: Context) {
+     private val data = context.assets.open("assistant/wave.json").bufferedReader().use { JSONObject(it.readText()) }
+     private val shader = RuntimeShader(context.assets.open("assistant/wave.agsl").bufferedReader().use { it.readText() })
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/config/Prefs.kt b/app/src/main/kotlin/io/github/mangi/eta/config/Prefs.kt
+index 5e8917c5..e3dcee24 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/config/Prefs.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/config/Prefs.kt
+@@ -9,6 +9,7 @@ import io.github.mangi.eta.agent.model.catalog.AgentFileToolCatalog
+ import io.github.mangi.eta.agent.model.catalog.AgentPhoneToolCatalog
+ import io.github.mangi.eta.agent.model.catalog.AgentTerminalToolCatalog
+ import io.github.mangi.eta.agent.tool.AgentConsolidatedTools
++import io.github.mangi.eta.core.SdkCompat
+ import io.github.mangi.eta.data.model.ReasoningEffort
+ import org.json.JSONArray
+ 
+@@ -188,6 +189,13 @@ internal object Prefs {
+         if (key == Keys.ASSISTANT_AUTO_CONFIG) {
+             liveAssistantAutoConfig?.let { return it }
+         }
++        // 兼容分支（Android 11–13 / API < 34）：后台受信任虚拟屏依赖 VirtualDisplayConfig、
++        // FLAG_TRUSTED / OWN_FOCUS / STEAL_TOP_FOCUS_DISABLED 与 IME 隔离策略，
++        // 这些能力在 14 以下根本不存在，开关打开也只会回退主屏。
++        // 因此强制关闭，并忽略用户已保存的值（适合 Android 14+ 的设备才可用）。
++        if (!SdkCompat.supportsTrustedVirtualDisplay && key == Keys.AGENT_VIRTUAL_DISPLAY_ENABLED) {
++            return false
++        }
+         val default = Keys.BOOLEAN_DEFAULTS[key] ?: true
+         val preferences = if (key in Keys.LOCAL_AGENT_KEYS) localAgent ?: remote else remote
+         return preferences?.getBoolean(key, default) ?: default
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/core/ColorOsMemoryDatabaseFormat.kt b/app/src/main/kotlin/io/github/mangi/eta/core/ColorOsMemoryDatabaseFormat.kt
+index d952b55e..2983efe9 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/core/ColorOsMemoryDatabaseFormat.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/core/ColorOsMemoryDatabaseFormat.kt
+@@ -5,5 +5,5 @@ import java.io.File
+ /** 加密数据库必须由宿主连接读取，不能当作损坏或空表的普通 SQLite 文件处理。 */
+ internal fun isPlaintextColorOsMemoryDatabase(file: File): Boolean = file.inputStream().use { input ->
+     val signature = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
+-    input.readNBytes(signature.size).contentEquals(signature)
++    input.readNBytesCompat(signature.size).contentEquals(signature)
+ }
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/core/LegacyCompat.kt b/app/src/main/kotlin/io/github/mangi/eta/core/LegacyCompat.kt
+new file mode 100644
+index 00000000..8951ac9f
+--- /dev/null
++++ b/app/src/main/kotlin/io/github/mangi/eta/core/LegacyCompat.kt
+@@ -0,0 +1,144 @@
++package io.github.mangi.eta.core
++
++import android.content.ComponentName
++import android.graphics.Point
++import android.graphics.Rect
++import android.os.Environment
++import android.view.WindowManager
++import androidx.core.view.WindowInsetsCompat
++import android.content.Context
++import android.content.pm.ApplicationInfo
++import android.content.pm.ComponentInfo
++import android.content.pm.ServiceInfo
++import android.content.pm.PackageManager
++import android.os.Build
++import android.os.Bundle
++import android.os.Parcelable
++import android.os.Vibrator
++import android.os.VibratorManager
++import android.view.Display
++import android.view.WindowInsets
++import android.view.accessibility.AccessibilityNodeInfo
++import java.io.ByteArrayOutputStream
++import java.io.InputStream
++
++/**
++ * Android 11/12 兼容工具：上游按 minSdk 34 编写，这里集中替换所有在低版本
++ * 上会抛 NoSuchMethodError / NoClassDefFoundError 的调用。
++ */
++
++/** Bundle.getParcelable(key, Class) 是 API 33 重载，旧系统走废弃但通用的无类型重载。 */
++@Suppress("DEPRECATION", "UNCHECKED_CAST")
++internal fun <T : Parcelable> Bundle.getParcelableCompat(key: String, clazz: Class<T>): T? {
++    // 必须显式标注为 Parcelable?：否则 Kotlin 会把泛型 T 推断成 Nothing，
++    // 字节码生成 cast to java.lang.Void，运行时对任何 Parcelable 都抛 ClassCastException。
++    val raw: Parcelable? = getParcelable(key)
++    return if (raw != null && clazz.isInstance(raw)) clazz.cast(raw) else null
++}
++
++/** Bundle.getParcelableArrayList(key, Class) 是 API 33 重载。 */
++@Suppress("DEPRECATION", "UNCHECKED_CAST")
++internal fun <T : Parcelable> Bundle.getParcelableArrayListCompat(
++    key: String,
++    clazz: Class<T>,
++): List<T> {
++    val raw = getParcelableArrayList<Parcelable>(key) ?: return emptyList()
++    return raw.filter { clazz.isInstance(it) }.map { clazz.cast(it) }
++}
++
++/** AccessibilityNodeInfo.getUniqueId 是 API 33 引入。 */
++internal fun AccessibilityNodeInfo.safeUniqueId(): String =
++    if (Build.VERSION.SDK_INT >= 33) uniqueId.orEmpty() else ""
++
++/** InputStream.readNBytes 是 API 33 引入。 */
++internal fun InputStream.readNBytesCompat(len: Int): ByteArray {
++    val out = ByteArrayOutputStream()
++    val buffer = ByteArray(minOf(len.coerceAtLeast(1), 8192))
++    var remaining = len
++    while (remaining > 0) {
++        val read = read(buffer, 0, minOf(remaining, buffer.size))
++        if (read <= 0) break
++        out.write(buffer, 0, read)
++        remaining -= read
++    }
++    return out.toByteArray()
++}
++
++/** VibratorManager 是 API 31 引入，旧系统回退 Vibrator。 */
++@Suppress("DEPRECATION")
++internal fun Context.compatVibrator(): Vibrator? =
++    if (Build.VERSION.SDK_INT >= 31) {
++        getSystemService(VibratorManager::class.java)?.defaultVibrator
++    } else {
++        getSystemService(Vibrator::class.java)
++    }
++
++/** PackageManager.ApplicationInfoFlags 是 API 33 引入。 */
++@Suppress("DEPRECATION")
++internal fun PackageManager.getApplicationInfoCompat(
++    packageName: String,
++    flags: Int,
++): ApplicationInfo =
++    if (Build.VERSION.SDK_INT >= 33) {
++        getApplicationInfo(packageName, PackageManager.ApplicationInfoFlags.of(flags.toLong()))
++    } else {
++        getApplicationInfo(packageName, flags)
++    }
++
++/** Display.getRoundedCorner 是 API 31 引入。 */
++internal fun Display.compatCornerRadius(position: Int): Int =
++    if (Build.VERSION.SDK_INT >= 31) getRoundedCorner(position)?.radius ?: 0 else 0
++
++/** WindowInsets.getRoundedCorner 是 API 31 引入。 */
++internal fun WindowInsets.compatCornerRadius(position: Int): Int =
++    if (Build.VERSION.SDK_INT >= 31) getRoundedCorner(position)?.radius ?: 0 else 0
++
++/** PackageManager.ComponentInfoFlags 是 API 33 引入。 */
++@Suppress("DEPRECATION")
++internal fun PackageManager.getServiceInfoCompat(
++    component: ComponentName,
++    flags: Int,
++): ServiceInfo =
++    if (Build.VERSION.SDK_INT >= 33) {
++        getServiceInfo(component, PackageManager.ComponentInfoFlags.of(flags.toLong()))
++    } else {
++        getServiceInfo(component, flags)
++    }
++
++/** Environment.isExternalStorageManager 是 Android 11（API 30）新增。
++ *  Android 10 在 manifest 声明 requestLegacyExternalStorage=true 下已具备完整外部存储访问，
++ *  无需也不存在「所有文件访问权限」开关，因此直接视为已授权。
++ */
++internal fun isPublicStorageGranted(): Boolean =
++    Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager()
++
++/** WindowManager.getCurrentWindowMetrics 是 Android 11（API 30）新增；Android 10 用 defaultDisplay。 */
++@Suppress("DEPRECATION")
++internal fun WindowManager.compatCurrentWindowBounds(): Rect =
++    if (Build.VERSION.SDK_INT >= 30) {
++        @Suppress("NewApi")
++        currentWindowMetrics.bounds
++    } else {
++        val point = Point()
++        defaultDisplay.getRealSize(point)
++        Rect(0, 0, point.x, point.y)
++    }
++
++/** WindowMetrics.getWindowInsets 是 Android 11（API 30）新增；Android 10 返回空 insets。 */
++internal fun WindowManager.compatCurrentWindowInsets(): WindowInsetsCompat =
++    if (Build.VERSION.SDK_INT >= 30) {
++        @Suppress("NewApi")
++        currentWindowMetrics?.windowInsets?.let(WindowInsetsCompat::toWindowInsetsCompat)
++            ?: WindowInsetsCompat.Builder().build()
++    } else {
++        WindowInsetsCompat.Builder().build()
++    }
++
++/** WindowManager.LayoutParams.setFitInsetsTypes 是 Android 11（API 30）新增。 */
++internal fun WindowManager.LayoutParams.compatClearFitInsets() {
++    if (Build.VERSION.SDK_INT >= 30) {
++        @Suppress("NewApi")
++        setFitInsetsTypes(0)
++    }
++    // Android 10 没有 setFitInsetsTypes；调用方已设置 FLAG_LAYOUT_NO_LIMITS，无需额外处理。
++}
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/core/SdkCompat.kt b/app/src/main/kotlin/io/github/mangi/eta/core/SdkCompat.kt
+new file mode 100644
+index 00000000..f0c04cc3
+--- /dev/null
++++ b/app/src/main/kotlin/io/github/mangi/eta/core/SdkCompat.kt
+@@ -0,0 +1,137 @@
++package io.github.mangi.eta.core
++
++import android.os.Build
++import io.github.mangi.eta.R
++
++/**
++ * 统一兼容版本的能力判定（minSdk 29，覆盖 Android 10 ~ 16）。
++ *
++ * 上游 Eta 以 Android 14（API 34）为最低版本，代码默认系统具备
++ * VirtualDisplayConfig、受信任虚拟屏标志、逐窗口截图与后台启动 Activity
++ * 显式授权等能力。本版本用同一份 APK 覆盖 Android 10 及以上系统：
++ * 所有"高版本才有"的能力集中在这里按 [Build.VERSION.SDK_INT] 运行时判定，
++ * 低版本一律强制关闭或降级，禁止在业务代码里直接裸调高版本 API；
++ * 不可用能力在设置页置灰并显示所需最低系统版本，见 [CompatCapability]。
++ */
++internal object SdkCompat {
++    val atLeast30: Boolean = Build.VERSION.SDK_INT >= 30 // Android 11
++    val atLeast31: Boolean = Build.VERSION.SDK_INT >= 31 // Android 12
++    val atLeast33: Boolean = Build.VERSION.SDK_INT >= 33 // Android 13
++    val atLeast34: Boolean = Build.VERSION.SDK_INT >= 34 // Android 14
++    val atLeast35: Boolean = Build.VERSION.SDK_INT >= 35 // Android 15
++    val atLeast36: Boolean = Build.VERSION.SDK_INT >= 36 // Android 16
++
++    /** RenderEffect 模糊（API 31+）；更低版本 Compose 的 Modifier.blur 是空操作。 */
++    val supportsBlur: Boolean get() = atLeast31
++
++    /** AccessibilityService.takeScreenshot / ScreenshotResult（API 30+）；Android 10 不可用。 */
++    val supportsScreenshot: Boolean get() = atLeast30
++
++    /** AlarmManager.canScheduleExactAlarms / Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM（API 31+）。 */
++    val supportsExactAlarmApi: Boolean get() = atLeast31
++
++    /** LocaleManager + LocaleConfig 应用级语言（API 33+）。 */
++    val supportsAppLocale: Boolean get() = atLeast33
++
++    /** PackageInfoFlags / ResolveInfoFlags（API 33+）。 */
++    val supportsPackageFlags: Boolean get() = atLeast33
++
++    /** ActivityOptions 后台启动 Activity 显式授权模式（API 34+）。 */
++    val supportsBackgroundActivityStartMode: Boolean get() = atLeast34
++
++    /** AccessibilityService.takeScreenshotOfWindow（API 34+）。 */
++    val supportsWindowScreenshot: Boolean get() = atLeast34
++
++    /** VirtualDisplayConfig + FLAG_TRUSTED/OWN_FOCUS/IME 隔离（API 34+）。 */
++    val supportsTrustedVirtualDisplay: Boolean get() = atLeast34
++
++    /** Live Updates / 流体云（API 36+）。 */
++    val supportsLiveUpdate: Boolean get() = atLeast36
++
++    /** 设置页「系统兼容性」展示的所有受系统版本门槛约束的能力。 */
++    val capabilities: List<CompatCapability> get() = CompatCapability.entries
++
++    /** 当前系统版本的可读名称，例如 "Android 13 (API 33)"。 */
++    val currentSystemLabel: String get() = androidVersionLabel(Build.VERSION.SDK_INT)
++
++    fun androidVersionLabel(api: Int): String {
++        val release = when (api) {
++            29 -> "10"
++            30 -> "11"
++            31 -> "12"
++            32 -> "12L"
++            33 -> "13"
++            34 -> "14"
++            35 -> "15"
++            36 -> "16"
++            else -> api.toString()
++        }
++        return "Android $release (API $api)"
++    }
++}
++
++/** 单一 APK 中由系统版本决定开启/关闭的能力，供设置页灰显与提示使用。 */
++internal enum class CompatCapability(
++    val minSdk: Int,
++    val titleRes: Int,
++    val descriptionRes: Int,
++    private val check: () -> Boolean,
++) {
++    SCREENSHOT(
++        minSdk = 30,
++        titleRes = R.string.compat_cap_screenshot_title,
++        descriptionRes = R.string.compat_cap_screenshot_desc,
++        check = { SdkCompat.supportsScreenshot },
++    ),
++    EXACT_ALARM(
++        minSdk = 31,
++        titleRes = R.string.compat_cap_exact_alarm_title,
++        descriptionRes = R.string.compat_cap_exact_alarm_desc,
++        check = { SdkCompat.supportsExactAlarmApi },
++    ),
++    BLUR_EFFECT(
++        minSdk = 31,
++        titleRes = R.string.compat_cap_blur_title,
++        descriptionRes = R.string.compat_cap_blur_desc,
++        check = { SdkCompat.supportsBlur },
++    ),
++    APP_LOCALE(
++        minSdk = 33,
++        titleRes = R.string.compat_cap_app_locale_title,
++        descriptionRes = R.string.compat_cap_app_locale_desc,
++        check = { SdkCompat.supportsAppLocale },
++    ),
++    PACKAGE_FLAGS(
++        minSdk = 33,
++        titleRes = R.string.compat_cap_package_flags_title,
++        descriptionRes = R.string.compat_cap_package_flags_desc,
++        check = { SdkCompat.supportsPackageFlags },
++    ),
++    TRUSTED_VIRTUAL_DISPLAY(
++        minSdk = 34,
++        titleRes = R.string.compat_cap_trusted_display_title,
++        descriptionRes = R.string.compat_cap_trusted_display_desc,
++        check = { SdkCompat.supportsTrustedVirtualDisplay },
++    ),
++    WINDOW_SCREENSHOT(
++        minSdk = 34,
++        titleRes = R.string.compat_cap_window_screenshot_title,
++        descriptionRes = R.string.compat_cap_window_screenshot_desc,
++        check = { SdkCompat.supportsWindowScreenshot },
++    ),
++    BACKGROUND_ACTIVITY_START(
++        minSdk = 34,
++        titleRes = R.string.compat_cap_background_activity_title,
++        descriptionRes = R.string.compat_cap_background_activity_desc,
++        check = { SdkCompat.supportsBackgroundActivityStartMode },
++    ),
++    LIVE_UPDATE(
++        minSdk = 36,
++        titleRes = R.string.compat_cap_live_update_title,
++        descriptionRes = R.string.compat_cap_live_update_desc,
++        check = { SdkCompat.supportsLiveUpdate },
++    ),
++    ;
++
++    val supported: Boolean get() = check()
++}
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/data/db/RuntimeRunDao.kt b/app/src/main/kotlin/io/github/mangi/eta/data/db/RuntimeRunDao.kt
+index 2e1ac852..8e012fcf 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/data/db/RuntimeRunDao.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/data/db/RuntimeRunDao.kt
+@@ -43,6 +43,13 @@ internal interface RuntimeRunDao : ChunkedTextDao {
+         limit: Int = 8,
+     ): List<RuntimeResultHeader>
+ 
++    @Query("SELECT * FROM runtime_results WHERE run_id = :runId LIMIT 1")
++    suspend fun resultRowByRunId(runId: String): RuntimeResultEntity?
++
++    @Transaction
++    suspend fun resultByRunId(runId: String): RuntimeResultEntity? =
++        resultRowByRunId(runId)?.let { restoreRuntimeResult(it) }
++
+     @Query("SELECT * FROM runtime_results WHERE run_id = :runId AND handoff_payload = :owner")
+     suspend fun ownedResultRow(runId: String, owner: String): RuntimeResultEntity?
+ 
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/data/repository/LanguageSettingsRepository.kt b/app/src/main/kotlin/io/github/mangi/eta/data/repository/LanguageSettingsRepository.kt
+index 8eb94cda..dca3c935 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/data/repository/LanguageSettingsRepository.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/data/repository/LanguageSettingsRepository.kt
+@@ -3,28 +3,44 @@ package io.github.mangi.eta.data.repository
+ import android.app.LocaleConfig
+ import android.app.LocaleManager
+ import android.content.Context
++import android.os.Build
+ import android.os.LocaleList
+ import java.util.Locale
+ 
++@android.annotation.SuppressLint("NewApi")
+ class LanguageSettingsRepository(context: Context) {
+-    private val localeManager = requireNotNull(
+-        context.applicationContext.getSystemService(LocaleManager::class.java),
+-    )
++    private val appContext = context.applicationContext
+ 
+-    val supportedLocales: List<Locale> = requireNotNull(
+-        LocaleConfig(context.applicationContext).supportedLocales,
+-    ).let { locales -> List(locales.size()) { locales[it] } }
++    /**
++     * LocaleManager 是 Android 13（API 33）才有的系统服务。
++     * Android 11/12 上 getSystemService 返回 null，原实现用 requireNotNull 会直接崩溃。
++     */
++    private val localeManager: LocaleManager? =
++        if (Build.VERSION.SDK_INT >= 33) {
++            appContext.getSystemService(LocaleManager::class.java)
++        } else {
++            null
++        }
++
++    /** 应用级语言切换是否可用（适合 Android 13 及以上系统）。 */
++    val isSupported: Boolean get() = localeManager != null
++
++    val supportedLocales: List<Locale> = localeManager?.let {
++        LocaleConfig(appContext).supportedLocales?.let { locales ->
++            List(locales.size()) { index -> locales[index] }
++        }
++    }.orEmpty()
+ 
+-    fun selectedLocale(): Locale? = localeManager.applicationLocales
+-        .takeIf { !it.isEmpty }
++    fun selectedLocale(): Locale? = localeManager?.applicationLocales
++        ?.takeIf { !it.isEmpty }
+         ?.get(0)
+ 
+     fun selectLocale(locale: Locale?) {
++        val manager = localeManager ?: return
+         require(locale == null || locale in supportedLocales)
+         val locales = if (locale == null) LocaleList.getEmptyLocaleList() else LocaleList(locale)
+-        // 系统统一保存应用语言并分发配置变更，避免与系统设置形成两份偏好。
+-        if (localeManager.applicationLocales != locales) {
+-            localeManager.applicationLocales = locales
++        if (manager.applicationLocales != locales) {
++            manager.applicationLocales = locales
+         }
+     }
+ }
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/hook/colordirect/ColorDirectHooks.kt b/app/src/main/kotlin/io/github/mangi/eta/hook/colordirect/ColorDirectHooks.kt
+index 60987b98..58795546 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/hook/colordirect/ColorDirectHooks.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/hook/colordirect/ColorDirectHooks.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.hook.colordirect
+ 
++import io.github.mangi.eta.core.SdkCompat
+ import io.github.mangi.eta.hook.support.HookSupport
+ import io.github.mangi.eta.hook.support.DexKitTargets
+ import io.github.mangi.eta.hook.support.HookInstallation
+@@ -19,6 +20,7 @@ import io.github.libxposed.api.XposedModule
+ import org.json.JSONObject
+ import java.io.File
+ 
++@android.annotation.SuppressLint("NewApi")
+ internal object ColorDirectHooks {
+     private const val SOURCE = "ColorDirectActivity"
+     private const val DIRECT_EXT_FINGER_TRIGGER = "fingerTrigger"
+@@ -131,7 +133,13 @@ internal object ColorDirectHooks {
+ 
+     private fun finishColorDirectActivity(activity: Activity) {
+         activity.finishAndRemoveTask()
+-        activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
++        // overrideActivityTransition 是 Android 14（API 34）新增；低版本用旧接口。
++        if (SdkCompat.atLeast34) {
++            activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
++        } else {
++            @Suppress("DEPRECATION")
++            activity.overridePendingTransition(0, 0)
++        }
+     }
+ 
+     private fun isDoubleFingerCollectIntent(intent: Intent?, startInfoClass: Class<*>?): Boolean {
+@@ -153,7 +161,9 @@ internal object ColorDirectHooks {
+ 
+     @Suppress("DEPRECATION")
+     private fun resolveStartInfo(intent: Intent, startInfoClass: Class<*>?): Any? {
+-        if (startInfoClass != null && Parcelable::class.java.isAssignableFrom(startInfoClass)) {
++        // getParcelableExtra(String, Class) 是 Android 13（API 33）新增重载。
++        // Android 11/12 上直接走下面的 extras 兜底，避免 NoSuchMethodError 打断 hook。
++        if (SdkCompat.atLeast33 && startInfoClass != null && Parcelable::class.java.isAssignableFrom(startInfoClass)) {
+             @Suppress("UNCHECKED_CAST")
+             val typedStartInfoClass = startInfoClass as Class<Parcelable>
+             intent.getParcelableExtra(
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/hook/support/DexKitNativeLibraryFile.kt b/app/src/main/kotlin/io/github/mangi/eta/hook/support/DexKitNativeLibraryFile.kt
+index a54e25e4..06d4f534 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/hook/support/DexKitNativeLibraryFile.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/hook/support/DexKitNativeLibraryFile.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.hook.support
+ 
++import io.github.mangi.eta.core.readNBytesCompat
+ import java.io.File
+ import java.nio.file.Files
+ import java.nio.file.StandardCopyOption
+@@ -16,7 +17,7 @@ internal object DexKitNativeLibraryFile {
+                 .firstOrNull() ?: error("模块 APK 缺少当前架构的 DexKit 原生库")
+             val entry = match.second
+             check(entry.size in 1..MAX_LIBRARY_BYTES.toLong()) { "DexKit 原生库大小无效" }
+-            val bytes = zip.getInputStream(entry).use { it.readNBytes(MAX_LIBRARY_BYTES + 1) }
++            val bytes = zip.getInputStream(entry).use { it.readNBytesCompat(MAX_LIBRARY_BYTES + 1) }
+             check(bytes.size.toLong() == entry.size) { "DexKit 原生库内容不完整" }
+             match.first to bytes
+         }
+@@ -26,7 +27,7 @@ internal object DexKitNativeLibraryFile {
+         check(directory.isDirectory || directory.mkdirs()) { "DexKit 原生库缓存目录不可用" }
+         val library = File(directory, "libdexkit.so")
+         if (!Files.isSymbolicLink(library.toPath()) && library.isFile && library.length() == bytes.size.toLong()) {
+-            if (library.inputStream().use { it.readNBytes(bytes.size + 1) }.contentEquals(bytes)) {
++            if (library.inputStream().use { it.readNBytesCompat(bytes.size + 1) }.contentEquals(bytes)) {
+                 check(library.setReadOnly()) { "DexKit 原生库无法设为只读" }
+                 return library
+             }
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/hook/system/AccessibilityServiceEnforcer.kt b/app/src/main/kotlin/io/github/mangi/eta/hook/system/AccessibilityServiceEnforcer.kt
+index 3be61833..3182835a 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/hook/system/AccessibilityServiceEnforcer.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/hook/system/AccessibilityServiceEnforcer.kt
+@@ -1,5 +1,9 @@
+ package io.github.mangi.eta.hook.system
+ 
++import io.github.mangi.eta.core.SdkCompat
++import io.github.mangi.eta.core.getApplicationInfoCompat
++import io.github.mangi.eta.core.getServiceInfoCompat
++import android.os.Build
+ import android.Manifest
+ import android.content.BroadcastReceiver
+ import android.content.ComponentName
+@@ -277,7 +281,9 @@ internal class AccessibilityServiceEnforcer(
+     private fun createControlReceiver(): BroadcastReceiver = object : BroadcastReceiver() {
+         override fun onReceive(receiverContext: Context, intent: Intent) {
+             // 保护控制只信任系统附带的发送者 UID。
+-            val senderUid = sentFromUid
++            // getSentFromUid 是 Android 14（API 34）新增；低版本无法校验发送方，
++            // 直接拒绝控制请求，避免 NoSuchMethodError 打断 hook 回调。
++            val senderUid = if (SdkCompat.atLeast34) sentFromUid else -1
+             val ordered = isOrderedBroadcast
+             val action = intent.action
+             val protocolVersion = intent.getIntExtra(
+@@ -734,10 +740,7 @@ internal class AccessibilityServiceEnforcer(
+     private fun isExpectedServiceValid(context: Context): Boolean {
+         val directBootFlags = directBootFlags()
+         val serviceInfo = try {
+-            context.packageManager.getServiceInfo(
+-                SERVICE_COMPONENT,
+-                PackageManager.ComponentInfoFlags.of(directBootFlags.toLong()),
+-            )
++            context.packageManager.getServiceInfoCompat(SERVICE_COMPONENT, directBootFlags)
+         } catch (_: PackageManager.NameNotFoundException) {
+             return false
+         } catch (failure: RuntimeException) {
+@@ -761,10 +764,7 @@ internal class AccessibilityServiceEnforcer(
+     ): Boolean {
+         val directBootFlags = directBootFlags()
+         val applicationInfo = try {
+-            context.packageManager.getApplicationInfo(
+-                APP_PACKAGE,
+-                PackageManager.ApplicationInfoFlags.of(directBootFlags.toLong()),
+-            )
++            context.packageManager.getApplicationInfoCompat(APP_PACKAGE, directBootFlags)
+         } catch (_: PackageManager.NameNotFoundException) {
+             return false
+         } catch (failure: RuntimeException) {
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/hook/system/AssistantManager.kt b/app/src/main/kotlin/io/github/mangi/eta/hook/system/AssistantManager.kt
+index 5063289b..ccc0929c 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/hook/system/AssistantManager.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/hook/system/AssistantManager.kt
+@@ -1,5 +1,7 @@
+ package io.github.mangi.eta.hook.system
+ 
++import io.github.mangi.eta.core.getApplicationInfoCompat
++import io.github.mangi.eta.core.SdkCompat
+ import io.github.mangi.eta.hook.support.HookSupport
+ import io.github.mangi.eta.core.AssistantContextFlags
+ import io.github.mangi.eta.hook.support.HookInstallation
+@@ -1172,7 +1174,9 @@ internal object AssistantManager {
+         if (!controlReceiverRegistered.compareAndSet(false, true)) return
+         val receiver = object : BroadcastReceiver() {
+             override fun onReceive(receiverContext: Context, intent: Intent) {
+-                val senderUid = sentFromUid
++                // getSentFromUid 是 Android 14（API 34）新增；Android 10–13 无法核验发送方 UID，
++                // 以 -1 交给协议层校验并拒绝该请求，避免 NoSuchMethodError 打断 hook 回调。
++                val senderUid = if (SdkCompat.atLeast34) sentFromUid else -1
+                 val ordered = isOrderedBroadcast
+                 val action = intent.action
+                 val protocolVersion = intent.getIntExtra(
+@@ -1297,13 +1301,11 @@ internal object AssistantManager {
+     }
+ 
+     private fun resolveTrustedEtaUid(context: Context): Int? {
+-        val directBootFlags = PackageManager.MATCH_DIRECT_BOOT_AWARE.toLong() or
+-            PackageManager.MATCH_DIRECT_BOOT_UNAWARE.toLong()
++        // PackageInfoFlags 是 Android 13（API 33）新增；低版本走 int flags 旧重载。
++        val directBootFlags = PackageManager.MATCH_DIRECT_BOOT_AWARE or
++            PackageManager.MATCH_DIRECT_BOOT_UNAWARE
+         val appInfo = runCatching {
+-            context.packageManager.getPackageInfo(
+-                ModuleConfig.ETA_PACKAGE,
+-                PackageManager.PackageInfoFlags.of(directBootFlags),
+-            ).applicationInfo
++            context.packageManager.getApplicationInfoCompat(ModuleConfig.ETA_PACKAGE, directBootFlags)
+         }.getOrNull() ?: return null
+         return appInfo.uid.takeIf { appInfo.enabled }
+     }
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/hook/system/VirtualDisplaySystemHooks.kt b/app/src/main/kotlin/io/github/mangi/eta/hook/system/VirtualDisplaySystemHooks.kt
+index 5a0d26a1..9f777a69 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/hook/system/VirtualDisplaySystemHooks.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/hook/system/VirtualDisplaySystemHooks.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.hook.system
+ 
++import io.github.mangi.eta.core.SdkCompat
+ import android.hardware.display.VirtualDisplayConfig
+ import android.os.Binder
+ import android.view.Display
+@@ -19,6 +20,7 @@ import java.util.concurrent.ConcurrentHashMap
+  *
+  * 严格限制调用方包名与虚拟屏名称（EtaAgentVirtualDisplay），不对其他应用开放权限。
+  */
++@android.annotation.SuppressLint("NewApi")
+ internal object VirtualDisplaySystemHooks {
+ 
+     private const val DMS_CLASS = "com.android.server.display.DisplayManagerService"
+@@ -43,6 +45,17 @@ internal object VirtualDisplaySystemHooks {
+     }
+ 
+     private fun installDisplayManagerHooks(module: XposedModule, hooks: HookRegistrar, classLoader: ClassLoader) {
++        // VirtualDisplayConfig 是 Android 14（API 34）才有的类。
++        // Android 11–13 上禁止触碰它，否则模块加载时直接 NoClassDefFoundError，
++        // 会连累同一模块里的其它 hook。这里提前退出并记录缺失原因。
++        if (!SdkCompat.supportsTrustedVirtualDisplay) {
++            hooks.missing(
++                id = "system.virtual-display-create",
++                description = "DisplayManagerService.createVirtualDisplay",
++                detail = "受信任虚拟屏需要 Android 14+；当前系统版本不支持",
++            )
++            return
++        }
+         val dmsClass = HookSupport.findClassOrNull(classLoader, DMS_CLASS)
+         val binderClass = HookSupport.findClassOrNull(classLoader, DMS_BINDER_CLASS)
+         val createMethod = binderClass?.let { clazz ->
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/ui/MainActivity.kt b/app/src/main/kotlin/io/github/mangi/eta/ui/MainActivity.kt
+index c42057bc..92535628 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/ui/MainActivity.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/ui/MainActivity.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.ui
+ 
++import android.os.Build
+ import android.app.UiModeManager
+ import android.content.Intent
+ import android.os.Bundle
+@@ -184,6 +185,7 @@ class MainActivity : ComponentActivity() {
+ 
+     // 清除旧版本持久化的应用级夜间模式覆盖，避免系统改写 Configuration.uiMode 触发窗口闪烁或污染跟随系统判定。
+     private fun clearLegacyApplicationNightModeOverride() {
++        if (Build.VERSION.SDK_INT < 31) return
+         getSystemService(UiModeManager::class.java)
+             ?.setApplicationNightMode(UiModeManager.MODE_NIGHT_AUTO)
+     }
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/ui/app/AgentAppRoot.kt b/app/src/main/kotlin/io/github/mangi/eta/ui/app/AgentAppRoot.kt
+index 2655c9c3..bf04a583 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/ui/app/AgentAppRoot.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/ui/app/AgentAppRoot.kt
+@@ -76,6 +76,7 @@ import io.github.mangi.eta.data.repository.RuntimeConfigRepository
+ import io.github.mangi.eta.ui.screens.settings.AppearanceSettingsScreen
+ import io.github.mangi.eta.ui.IncomingShareRequest
+ import io.github.mangi.eta.ui.screens.settings.SettingsScreen
++import io.github.mangi.eta.ui.screens.settings.SystemCompatibilityScreen
+ import io.github.mangi.eta.ui.components.ChatImagePreviewHost
+ import io.github.mangi.eta.ui.components.DialogActions
+ import io.github.mangi.eta.ui.components.LocalChatImagePreviewer
+@@ -809,6 +810,9 @@ fun AgentAppRoot(
+                             when (action.itemId) {
+                                 LOCAL_NETWORK_PERMISSION_ITEM_ID -> requestLocalNetworkPermission()
+                                 "all_files" -> {
++                                    // Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION 仅 Android 11+ 存在；
++                                    // Android 10 通过 requestLegacyExternalStorage 自动拥有完整外部存储访问，
++                                    // 权限健康检查不会提示该项，也不会走到这里。
+                                     val opened = startActivityIfAvailable(
+                                         context,
+                                         Intent(
+@@ -963,6 +967,9 @@ fun AgentAppRoot(
+                 },
+             )
+         }
++        secondaryEntry<AppRoute.SystemCompatibility>(swipeDismiss, showTopBarBackButton) {
++            SystemCompatibilityScreen(onBack = onPop)
++        }
+         secondaryEntry<AppRoute.SpeechSettings>(swipeDismiss, showTopBarBackButton) {
+             SpeechSettingsScreen(
+                 onBack = onPop,
+@@ -1943,6 +1950,7 @@ internal fun AppRoute.isSettingsDetailRoute(): Boolean = when (this) {
+     is AppRoute.CharacterMemory,
+     AppRoute.Permissions,
+     AppRoute.SystemEnhance,
++    AppRoute.SystemCompatibility,
+     AppRoute.AppearanceSettings,
+     AppRoute.SpeechSettings,
+     AppRoute.SpeechRecognition,
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/ui/app/AgentAppShell.kt b/app/src/main/kotlin/io/github/mangi/eta/ui/app/AgentAppShell.kt
+index 9a47b20f..4370861a 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/ui/app/AgentAppShell.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/ui/app/AgentAppShell.kt
+@@ -571,6 +571,7 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
+     is AppRoute.CharacterMemory -> stringResource(R.string.ui_misc_route_character_memory)
+     is AppRoute.Permissions -> stringResource(R.string.route_permissions)
+     is AppRoute.SystemEnhance -> stringResource(R.string.route_system_enhancements)
++    is AppRoute.SystemCompatibility -> stringResource(R.string.compat_screen_title)
+     is AppRoute.Settings -> stringResource(R.string.route_settings)
+     is AppRoute.SpeechSettings -> stringResource(R.string.speech_settings_title)
+     is AppRoute.SpeechRecognition -> stringResource(R.string.speech_recognition_title)
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/ui/app/StartupSplash.kt b/app/src/main/kotlin/io/github/mangi/eta/ui/app/StartupSplash.kt
+index 87a2002a..9d68afbb 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/ui/app/StartupSplash.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/ui/app/StartupSplash.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.ui.app
+ 
++import android.os.Build
+ import android.animation.Animator
+ import android.animation.AnimatorListenerAdapter
+ import android.animation.AnimatorSet
+@@ -38,6 +39,7 @@ internal fun computeRemainingIconAnimationMs(
+     return (totalMs - elapsedMs).coerceIn(0L, maxWaitMs)
+ }
+ 
++@android.annotation.SuppressLint("NewApi")
+ private class StartupSplash(
+     private val activity: ComponentActivity,
+     private val isContentReady: () -> Boolean,
+@@ -50,7 +52,10 @@ private class StartupSplash(
+         activity.lifecycle.addObserver(this)
+         // 外观配置异步读取完成后才允许首帧，避免系统启动画面先退到空白窗口。
+         content.viewTreeObserver.addOnPreDrawListener(this)
+-        activity.splashScreen.setOnExitAnimationListener(::onSplashScreenExit)
++        // SplashScreen / SplashScreenView 是 Android 12（API 31）新增；低版本由系统自行收起启动画面。
++        if (Build.VERSION.SDK_INT >= 31) {
++            activity.splashScreen.setOnExitAnimationListener(::onSplashScreenExit)
++        }
+     }
+ 
+     override fun onPreDraw(): Boolean {
+@@ -116,7 +121,9 @@ private class StartupSplash(
+         if (content.viewTreeObserver.isAlive) {
+             content.viewTreeObserver.removeOnPreDrawListener(this)
+         }
+-        activity.splashScreen.clearOnExitAnimationListener()
++        if (Build.VERSION.SDK_INT >= 31) {
++            activity.splashScreen.clearOnExitAnimationListener()
++        }
+         exitAnimator?.cancel()
+         removeActiveSplashView()
+         activity.lifecycle.removeObserver(this)
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/ui/components/LanguagePreference.kt b/app/src/main/kotlin/io/github/mangi/eta/ui/components/LanguagePreference.kt
+index 5e53831b..5e3a8fa4 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/ui/components/LanguagePreference.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/ui/components/LanguagePreference.kt
+@@ -14,12 +14,20 @@ import androidx.lifecycle.Lifecycle
+ import androidx.lifecycle.LifecycleEventObserver
+ import androidx.lifecycle.compose.LocalLifecycleOwner
+ import io.github.mangi.eta.R
++import io.github.mangi.eta.core.SdkCompat
+ import io.github.mangi.eta.data.repository.LanguageSettingsRepository
+ import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+ 
++/**
++ * 应用级语言入口（LocaleManager / API 33+）。
++ * 低版本上保持显示但置灰，并在摘要里写明所需系统版本，避免直接隐藏造成困惑。
++ */
++@android.annotation.SuppressLint("NewApi")
+ @Composable
+ internal fun LanguagePreference(
+     summary: String? = null,
++    enabled: Boolean = SdkCompat.supportsAppLocale,
++    disabledSummary: String? = null,
+     startAction: (@Composable () -> Unit)? = null,
+ ) {
+     val context = LocalContext.current
+@@ -56,7 +64,7 @@ internal fun LanguagePreference(
+         locales.indexOfFirst { LocaleList.matchesLanguageAndScript(it, selected) } + 1
+     } ?: 0
+     val onSelect: (Int) -> Unit = { index ->
+-        if (index in labels.indices) {
++        if (enabled && index in labels.indices) {
+             repository.selectLocale(if (index == 0) null else locales[index - 1])
+             selectedLocale = repository.selectedLocale()
+         }
+@@ -64,11 +72,12 @@ internal fun LanguagePreference(
+ 
+     GlassDropdownPreference(
+         title = stringResource(R.string.settings_language),
+-        summary = summary,
++        summary = if (enabled) summary else disabledSummary ?: summary,
+         items = labels,
+         selectedIndex = selectedIndex,
+         backdrop = currentGlassOverlayBackdrop(),
+         startAction = startAction,
++        enabled = enabled,
+         onSelectedIndexChange = onSelect,
+     )
+ }
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/ui/layout/AdaptivePageLayout.kt b/app/src/main/kotlin/io/github/mangi/eta/ui/layout/AdaptivePageLayout.kt
+index ccd08b7e..49526396 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/ui/layout/AdaptivePageLayout.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/ui/layout/AdaptivePageLayout.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.ui.layout
+ 
++import io.github.mangi.eta.core.compatCornerRadius
+ import android.view.RoundedCorner
+ import android.view.View
+ import androidx.compose.foundation.layout.BoxWithConstraints
+@@ -202,8 +203,8 @@ internal fun computeFloatingBottomExtraInsetPx(
+ 
+ private fun readBottomScreenCornerRadiusPx(view: View): Int {
+     val rootInsets = view.rootWindowInsets ?: return 0
+-    val leftRadius = rootInsets.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_LEFT)?.radius ?: 0
+-    val rightRadius = rootInsets.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_RIGHT)?.radius ?: 0
++    val leftRadius = rootInsets.compatCornerRadius(RoundedCorner.POSITION_BOTTOM_LEFT) ?: 0
++    val rightRadius = rootInsets.compatCornerRadius(RoundedCorner.POSITION_BOTTOM_RIGHT) ?: 0
+     return maxOf(leftRadius, rightRadius)
+ }
+ 
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/ui/navigation/AppRoute.kt b/app/src/main/kotlin/io/github/mangi/eta/ui/navigation/AppRoute.kt
+index c44334cd..aaf2d4df 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/ui/navigation/AppRoute.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/ui/navigation/AppRoute.kt
+@@ -72,6 +72,9 @@ sealed interface AppRoute : NavKey {
+     @Serializable
+     data object SystemEnhance : AppRoute
+ 
++    @Serializable
++    data object SystemCompatibility : AppRoute
++
+     @Serializable
+     data object Settings : AppRoute
+ 
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/ui/screens/characters/CharacterHero.kt b/app/src/main/kotlin/io/github/mangi/eta/ui/screens/characters/CharacterHero.kt
+index 340ce054..e3d9359c 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/ui/screens/characters/CharacterHero.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/ui/screens/characters/CharacterHero.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.ui.screens.characters
+ 
++import io.github.mangi.eta.core.SdkCompat
+ import androidx.compose.animation.animateColorAsState
+ import androidx.compose.foundation.ExperimentalFoundationApi
+ import androidx.compose.foundation.background
+@@ -127,7 +128,8 @@ internal fun CharacterHero(
+                 image = image,
+                 modifier = Modifier
+                     .matchParentSize()
+-                    .blur(56.dp)
++                    // RenderEffect 模糊是 Android 12（API 31）+ 才支持；低版本直接跳过，避免空操作。
++                    .then(if (SdkCompat.supportsBlur) Modifier.blur(56.dp) else Modifier)
+                     .alpha(0.36f),
+             )
+             Box(
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/ui/screens/mcp/McpServerHostScreen.kt b/app/src/main/kotlin/io/github/mangi/eta/ui/screens/mcp/McpServerHostScreen.kt
+index 7c861e93..4a2f0cd9 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/ui/screens/mcp/McpServerHostScreen.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/ui/screens/mcp/McpServerHostScreen.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.ui.screens.mcp
+ 
++import android.os.Build
+ import android.app.NotificationManager
+ import android.content.ClipData
+ import android.content.ClipDescription
+@@ -110,10 +111,15 @@ internal fun McpServerHostScreen(
+     // 本页能放大外部 Agent 的权限：对非辅助工具类无障碍服务（含 Eta 自己的 GUI 工具）隐藏节点，并丢弃无障碍注入的触摸；TalkBack 等辅助工具不受影响
+     val view = LocalView.current
+     DisposableEffect(view) {
+-        view.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
++        // setAccessibilityDataSensitive 是 Android 14（API 34）新增；低版本无此隐私隔离能力。
++        if (Build.VERSION.SDK_INT >= 34) {
++            view.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
++        }
+         McpHostTouchGuard.screens++
+         onDispose {
+-            if (--McpHostTouchGuard.screens == 0) view.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_AUTO)
++            if (--McpHostTouchGuard.screens == 0 && Build.VERSION.SDK_INT >= 34) {
++                view.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_AUTO)
++            }
+         }
+     }
+     val settings by McpServerHostSettingsRepository.settings.collectAsStateWithLifecycle()
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/ui/screens/projects/ProjectWorkingDirSection.kt b/app/src/main/kotlin/io/github/mangi/eta/ui/screens/projects/ProjectWorkingDirSection.kt
+index 4408f09f..fc6403b9 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/ui/screens/projects/ProjectWorkingDirSection.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/ui/screens/projects/ProjectWorkingDirSection.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.ui.screens.projects
+ 
++import io.github.mangi.eta.core.isPublicStorageGranted
+ import android.net.Uri
+ import android.os.Environment
+ import android.provider.DocumentsContract
+@@ -237,7 +238,7 @@ internal fun ProjectWorkingDirSection(
+                         PreviewText(stringResource(R.string.project_working_dir_linux_preview, linuxMapped), highlighted = true)
+                     androidPath != null -> {
+                         PreviewText(stringResource(R.string.project_working_dir_not_in_linux))
+-                        if (TerminalRuntime.rootAvailable || Environment.isExternalStorageManager()) {
++                        if (TerminalRuntime.rootAvailable || isPublicStorageGranted()) {
+                             ChoiceChip(
+                                 text = stringResource(R.string.project_working_dir_add_mount),
+                                 selected = false,
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/ui/screens/settings/SettingsScreen.kt b/app/src/main/kotlin/io/github/mangi/eta/ui/screens/settings/SettingsScreen.kt
+index f52f8c26..f5f08f87 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/ui/screens/settings/SettingsScreen.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/ui/screens/settings/SettingsScreen.kt
+@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
+ import io.github.mangi.eta.BuildConfig
+ import io.github.mangi.eta.EtaApp
+ import io.github.mangi.eta.R
++import io.github.mangi.eta.core.SdkCompat
+ import io.github.mangi.eta.agent.accessibility.AccessibilityProtectionClient
+ import io.github.mangi.eta.agent.accessibility.AgentAccessibilityService
+ import io.github.mangi.eta.agent.voice.AssistantControlClient
+@@ -66,7 +67,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
+ import androidx.compose.runtime.setValue
+ 
+ @Composable
+-private fun SettingsGroupCard(content: @Composable () -> Unit) {
++internal fun SettingsGroupCard(content: @Composable () -> Unit) {
+     Card(
+         modifier = Modifier
+             .padding(horizontal = 12.dp)
+@@ -590,6 +591,10 @@ private fun SettingsPageContent(
+                     summary = stringResource(R.string.settings_virtual_display_summary),
+                     key = Prefs.Keys.AGENT_VIRTUAL_DISPLAY_ENABLED,
+                     history = enhancementHistory,
++                    // 受信任后台虚拟屏依赖 Android 14+ 的 VirtualDisplayConfig 与 FLAG_TRUSTED，
++                    // 低版本强制关闭并置灰，摘要写明最低系统版本。
++                    forceOff = !SdkCompat.supportsTrustedVirtualDisplay,
++                    forceOffReason = stringResource(R.string.settings_virtual_display_unsupported),
+                 )
+                 ArrowPreference(
+                     title = stringResource(R.string.ui_linux_tool_environment_314d22),
+@@ -615,7 +620,14 @@ private fun SettingsPageContent(
+                     onClick = { onNavigate(AppRoute.SpeechSettings) },
+                     holdDownState = selectedRoute.matchesSettingsEntry(AppRoute.SpeechSettings),
+                 )
+-                LanguagePreference()
++                // 应用级语言切换依赖 LocaleManager（Android 13 / API 33+）。
++                // 低版本保留入口但置灰并提示所需版本，不隐藏、不调用高版本 API。
++                LanguagePreference(
++                    disabledSummary = stringResource(
++                        R.string.compat_requires_android,
++                        SdkCompat.androidVersionLabel(33),
++                    ),
++                )
+                 SwitchPref(
+                     context = context,
+                     prefs = agentPrefs,
+@@ -743,6 +755,12 @@ private fun SettingsPageContent(
+                     onClick = { onNavigate(AppRoute.SystemEnhance) },
+                     holdDownState = selectedRoute.matchesSettingsEntry(AppRoute.SystemEnhance),
+                 )
++                ArrowPreference(
++                    title = stringResource(R.string.compat_screen_title),
++                    summary = stringResource(R.string.compat_screen_summary),
++                    onClick = { onNavigate(AppRoute.SystemCompatibility) },
++                    holdDownState = selectedRoute.matchesSettingsEntry(AppRoute.SystemCompatibility),
++                )
+             }
+         }
+ 
+@@ -790,17 +808,20 @@ private fun SwitchPref(
+         EnhancementSettingsHistory(context)
+     },
+     onCommitted: ((Boolean) -> Unit)? = null,
++    // 低版本不支持的功能：强制置灰为关闭，并在摘要里写明所需系统版本。
++    forceOff: Boolean = false,
++    forceOffReason: String? = null,
+ ) {
+-    val enabled = prefs != null
++    val enabled = prefs != null && !forceOff
+     val default = Prefs.Keys.BOOLEAN_DEFAULTS[key] ?: true
+     var checked by remember(prefs, key) {
+-        mutableStateOf(prefs?.getBoolean(key, default) ?: history.checked(key, default))
++        mutableStateOf(if (forceOff) false else prefs?.getBoolean(key, default) ?: history.checked(key, default))
+     }
+     DisposableEffect(prefs, key) {
+         val targetPrefs = prefs ?: return@DisposableEffect onDispose {}
+         val listener = SharedPreferences.OnSharedPreferenceChangeListener { changedPrefs, changedKey ->
+             if (changedKey == key) {
+-                checked = changedPrefs.getBoolean(key, default)
++                checked = if (forceOff) false else changedPrefs.getBoolean(key, default)
+             }
+         }
+         targetPrefs.registerOnSharedPreferenceChangeListener(listener)
+@@ -828,7 +849,7 @@ private fun SwitchPref(
+ 
+     SwitchPreference(
+         title = title,
+-        summary = summary,
++        summary = if (forceOff) forceOffReason ?: summary else summary,
+         checked = checked,
+         onCheckedChange = onToggle,
+         enabled = enabled,
+@@ -930,6 +951,7 @@ private fun AppRoute.settingsMasterEntry(): AppRoute? = when (this) {
+     AppRoute.AssistantOverlaySettings -> AppRoute.AssistantOverlaySettings
+     AppRoute.Permissions -> AppRoute.Permissions
+     AppRoute.SystemEnhance -> AppRoute.SystemEnhance
++    AppRoute.SystemCompatibility -> AppRoute.SystemCompatibility
+ 
+     AppRoute.Home,
+     is AppRoute.Browser,
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/ui/screens/settings/SystemCompatibilityScreen.kt b/app/src/main/kotlin/io/github/mangi/eta/ui/screens/settings/SystemCompatibilityScreen.kt
+new file mode 100644
+index 00000000..a9e0e43f
+--- /dev/null
++++ b/app/src/main/kotlin/io/github/mangi/eta/ui/screens/settings/SystemCompatibilityScreen.kt
+@@ -0,0 +1,99 @@
++package io.github.mangi.eta.ui.screens.settings
++
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.res.stringResource
++import io.github.mangi.eta.R
++import io.github.mangi.eta.core.CompatCapability
++import io.github.mangi.eta.core.SdkCompat
++import io.github.mangi.eta.ui.components.ScaffoldPage
++import top.yukonga.miuix.kmp.basic.BasicComponent
++import top.yukonga.miuix.kmp.basic.Card
++import top.yukonga.miuix.kmp.basic.SmallTitle
++import top.yukonga.miuix.kmp.preference.SwitchPreference
++
++/**
++ * 统一兼容版本的系统能力面板。
++ *
++ * 单一 APK 覆盖 Android 10 ~ 16，所有受系统版本约束的能力在此按当前系统
++ * 实时判定：不可用的能力灰色显示并写明最低系统版本，可用的能力显示开启状态。
++ */
++@Composable
++internal fun SystemCompatibilityScreen(
++    onBack: () -> Unit,
++    modifier: Modifier = Modifier,
++) {
++    val unavailable = SdkCompat.capabilities.filter { !it.supported }
++    val available = SdkCompat.capabilities.filter { it.supported }
++    ScaffoldPage(
++        title = stringResource(R.string.compat_screen_title),
++        onBack = onBack,
++        modifier = modifier,
++    ) {
++        item(key = "compat_current_title") {
++            SmallTitle(stringResource(R.string.compat_current_system))
++        }
++        item(key = "compat_current") {
++            SettingsGroupCard {
++                BasicComponent(
++                    title = stringResource(R.string.compat_device_system),
++                    summary = SdkCompat.currentSystemLabel,
++                )
++                BasicComponent(
++                    title = stringResource(R.string.compat_summary_title),
++                    summary = stringResource(
++                        R.string.compat_summary_desc,
++                        available.size,
++                        unavailable.size,
++                    ),
++                )
++            }
++        }
++        if (unavailable.isNotEmpty()) {
++            item(key = "compat_unavailable_title") {
++                SmallTitle(stringResource(R.string.compat_unavailable_title))
++            }
++            item(key = "compat_unavailable") {
++                SettingsGroupCard {
++                    unavailable.forEach { capability ->
++                        CapabilityPref(capability)
++                    }
++                }
++            }
++        }
++        if (available.isNotEmpty()) {
++            item(key = "compat_available_title") {
++                SmallTitle(stringResource(R.string.compat_available_title))
++            }
++            item(key = "compat_available") {
++                SettingsGroupCard {
++                    available.forEach { capability ->
++                        CapabilityPref(capability)
++                    }
++                }
++            }
++        }
++    }
++}
++
++@Composable
++private fun CapabilityPref(capability: CompatCapability) {
++    val requiredLabel = SdkCompat.androidVersionLabel(capability.minSdk)
++    SwitchPreference(
++        title = stringResource(capability.titleRes),
++        summary = buildString {
++            append(stringResource(capability.descriptionRes))
++            append('\n')
++            append(
++                if (capability.supported) {
++                    stringResource(R.string.compat_available_requires, requiredLabel)
++                } else {
++                    stringResource(R.string.compat_requires_android, requiredLabel)
++                },
++            )
++        },
++        checked = capability.supported,
++        onCheckedChange = {},
++        enabled = false,
++    )
++}
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/ui/screens/terminal/SharedFoldersScreen.kt b/app/src/main/kotlin/io/github/mangi/eta/ui/screens/terminal/SharedFoldersScreen.kt
+index 75848ddc..86bfe28f 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/ui/screens/terminal/SharedFoldersScreen.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/ui/screens/terminal/SharedFoldersScreen.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.ui.screens.terminal
+ 
++import io.github.mangi.eta.core.isPublicStorageGranted
+ import android.content.Context
+ import android.content.Intent
+ import android.net.Uri
+@@ -96,7 +97,7 @@ internal fun SharedFoldersScreen(
+     if (removeTarget != null) retainedRemoveTarget = removeTarget
+     var notice by remember { mutableStateOf<String?>(null) }
+     val publicAccessLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+-        if (Environment.isExternalStorageManager()) {
++        if (isPublicStorageGranted()) {
+             pickerSession += 1
+             showPicker = true
+         } else {
+@@ -117,7 +118,7 @@ internal fun SharedFoldersScreen(
+     LaunchedEffect(Unit) { refreshSources(mounts) }
+ 
+     val onAddMountClick: () -> Unit = {
+-        if (TerminalRuntime.rootAvailable || Environment.isExternalStorageManager()) {
++        if (TerminalRuntime.rootAvailable || isPublicStorageGranted()) {
+             pickerSession += 1
+             showPicker = true
+         } else {
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/ui/screens/terminal/WorkspaceScreen.kt b/app/src/main/kotlin/io/github/mangi/eta/ui/screens/terminal/WorkspaceScreen.kt
+index 544c26cc..48965e59 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/ui/screens/terminal/WorkspaceScreen.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/ui/screens/terminal/WorkspaceScreen.kt
+@@ -1,5 +1,6 @@
+ package io.github.mangi.eta.ui.screens.terminal
+ 
++import io.github.mangi.eta.core.isPublicStorageGranted
+ import android.content.Intent
+ import android.net.Uri
+ import android.os.Environment
+@@ -62,9 +63,9 @@ internal fun WorkspaceScreen(onBack: () -> Unit) {
+     var revision by remember { mutableIntStateOf(0) }
+     var busy by remember { mutableStateOf(false) }
+     var message by remember { mutableStateOf<WorkspaceMessage?>(null) }
+-    var publicAccess by remember { mutableStateOf(Environment.isExternalStorageManager()) }
++    var publicAccess by remember { mutableStateOf(isPublicStorageGranted()) }
+     val accessLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+-        publicAccess = Environment.isExternalStorageManager()
++        publicAccess = isPublicStorageGranted()
+     }
+     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+         if (uris.isNotEmpty()) scope.launch {
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/ui/state/AgentRunMessageProjector.kt b/app/src/main/kotlin/io/github/mangi/eta/ui/state/AgentRunMessageProjector.kt
+index 65b4f106..76817e75 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/ui/state/AgentRunMessageProjector.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/ui/state/AgentRunMessageProjector.kt
+@@ -1154,6 +1154,22 @@ internal class AgentRunMessageProjector(
+             }
+             val target = messages[targetIndex] as AgentMessageUi
+             val settledUsage = pendingUsage?.takeUnless { it.isEmpty } ?: target.usage ?: existingSegmentUsage
++            // 运行失败且终态正文为空时，保留已经流式渲染的正文并追加提示，
++            // 避免旧系统上的交付失败把整段回答清空成一条通知。
++            if (notice == SystemNoticeCode.RuntimeFailed && content.isBlank() && target.content.isNotBlank()) {
++                return messages.toMutableList().apply {
++                    set(targetIndex, target.copy(isStreaming = false, renderMarkdown = true, usage = settledUsage))
++                    add(
++                        targetIndex + 1,
++                        SystemNoticeMessageUi(
++                            id = "${target.id}-failed",
++                            code = notice,
++                            detail = detail,
++                            usage = settledUsage,
++                        ),
++                    )
++                }
++            }
+             val replacement = if (notice != null) {
+                 SystemNoticeMessageUi(id = target.id, code = notice, detail = detail, usage = settledUsage)
+             } else {
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/ui/state/PermissionHealthStore.kt b/app/src/main/kotlin/io/github/mangi/eta/ui/state/PermissionHealthStore.kt
+index 8c72ac35..503ae833 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/ui/state/PermissionHealthStore.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/ui/state/PermissionHealthStore.kt
+@@ -1,5 +1,7 @@
+ package io.github.mangi.eta.ui.state
+ 
++import io.github.mangi.eta.core.isPublicStorageGranted
++import android.os.Build
+ import android.Manifest
+ import android.app.AlarmManager
+ import android.content.ComponentName
+@@ -61,10 +63,11 @@ private fun buildPermissionHealthState(context: Context): PermissionHealthUiStat
+     val accessibilityEnabled = isAgentAccessibilityEnabled(context) || AgentAccessibilityService.isAvailable()
+     val rootEnabled = RootAccess.isGranted
+     val notificationsEnabled = context.getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled()
+-    val exactAlarmEnabled = runCatching {
++    // canScheduleExactAlarms 是 Android 12（API 31）新增；Android 11 及以下精确闹钟默认可用。
++    val exactAlarmEnabled = if (Build.VERSION.SDK_INT < 31) true else runCatching {
+         context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == true
+     }.getOrDefault(false)
+-    val allFilesEnabled = Environment.isExternalStorageManager()
++    val allFilesEnabled = isPublicStorageGranted()
+     val microphoneEnabled = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+     val locationAccess = DeviceLocationProvider.accessState(context)
+     val notificationHistoryEnabled = io.github.mangi.eta.agent.device.AgentNotificationHistoryService.isEnabled(context)
+diff --git a/app/src/main/res/values-b+zh+Hans/strings.xml b/app/src/main/res/values-b+zh+Hans/strings.xml
+index 6bc50f7b..a2598623 100644
+--- a/app/src/main/res/values-b+zh+Hans/strings.xml
++++ b/app/src/main/res/values-b+zh+Hans/strings.xml
+@@ -1,5 +1,33 @@
+ <?xml version="1.0" encoding="UTF-8"?>
+ <resources>
++  <string name="compat_screen_title">系统兼容性</string>
++  <string name="compat_screen_summary">查看各功能所需的最低系统版本</string>
++  <string name="compat_current_system">当前系统</string>
++  <string name="compat_device_system">Android 版本</string>
++  <string name="compat_summary_title">能力状态</string>
++  <string name="compat_summary_desc">可用 %1$d 项，不可用 %2$d 项</string>
++  <string name="compat_unavailable_title">当前系统不可用</string>
++  <string name="compat_available_title">当前系统可用</string>
++  <string name="compat_requires_android">需要 %1$s 及以上，当前系统不支持</string>
++  <string name="compat_available_requires">自 %1$s 起支持</string>
++  <string name="compat_cap_screenshot_title">无障碍整屏截图</string>
++  <string name="compat_cap_screenshot_desc">通过无障碍服务进行系统级屏幕截图。</string>
++  <string name="compat_cap_exact_alarm_title">精确闹钟调度</string>
++  <string name="compat_cap_exact_alarm_desc">定时任务的精确闹钟与系统授权页。</string>
++  <string name="compat_cap_blur_title">模糊与玻璃效果</string>
++  <string name="compat_cap_blur_desc">基于 RenderEffect 的模糊与玻璃背景渲染。</string>
++  <string name="compat_cap_app_locale_title">应用级语言</string>
++  <string name="compat_cap_app_locale_desc">独立于系统语言切换本应用语言。</string>
++  <string name="compat_cap_package_flags_title">类型化包信息查询</string>
++  <string name="compat_cap_package_flags_desc">基于 PackageInfoFlags / ResolveInfoFlags 的应用与语音服务查询。</string>
++  <string name="compat_cap_trusted_display_title">受信任后台虚拟屏</string>
++  <string name="compat_cap_trusted_display_desc">使用 VirtualDisplayConfig 的受信任、焦点与输入法隔离标志。</string>
++  <string name="compat_cap_window_screenshot_title">逐窗口截图</string>
++  <string name="compat_cap_window_screenshot_desc">单独截取某个无障碍窗口，而非整屏。</string>
++  <string name="compat_cap_background_activity_title">后台启动 Activity 显式授权</string>
++  <string name="compat_cap_background_activity_desc">ActivityOptions 的后台启动 Activity 授权模式。</string>
++  <string name="compat_cap_live_update_title">Live Updates 实时更新</string>
++  <string name="compat_cap_live_update_desc">持续通知的 Live Updates / 流体云能力。</string>
+   <string name="conversation_stop_and_delete">停止任务并删除</string>
+   <string name="conversation_stop_and_delete_message">此会话的任务将先停止，结果保存后删除会话。</string>
+   <string name="conversation_delete_save_failed">无法保存或确认任务结果，会话尚未删除。</string>
+@@ -10,6 +38,7 @@
+   <string name="tool_present_to_user">呈现到主屏</string>
+   <string name="tool_present_to_user_description">将后台虚拟屏中已准备就绪的页面无缝移交到物理主屏前台。</string>
+   <string name="settings_virtual_display_title">后台虚拟屏执行</string>
++    <string name="settings_virtual_display_unsupported">需要 Android 14 及以上；当前系统无法提供受信任后台虚拟屏。</string>
+   <string name="overlay_virtual_canvas_auto">后台画布</string>
+   <string name="overlay_virtual_canvas_takeover">手动接管中</string>
+   <string name="overlay_virtual_takeover">接管</string>
+diff --git a/app/src/main/res/values-b+zh+Hant/strings.xml b/app/src/main/res/values-b+zh+Hant/strings.xml
+index 0bdb70f3..12fba36c 100644
+--- a/app/src/main/res/values-b+zh+Hant/strings.xml
++++ b/app/src/main/res/values-b+zh+Hant/strings.xml
+@@ -1,5 +1,33 @@
+ <?xml version="1.0" encoding="UTF-8"?>
+ <resources>
++  <string name="compat_screen_title">系統相容性</string>
++  <string name="compat_screen_summary">檢視各功能所需的最低系統版本</string>
++  <string name="compat_current_system">目前系統</string>
++  <string name="compat_device_system">Android 版本</string>
++  <string name="compat_summary_title">能力狀態</string>
++  <string name="compat_summary_desc">可用 %1$d 項，不可用 %2$d 項</string>
++  <string name="compat_unavailable_title">目前系統不可用</string>
++  <string name="compat_available_title">目前系統可用</string>
++  <string name="compat_requires_android">需要 %1$s 及以上，目前系統不支援</string>
++  <string name="compat_available_requires">自 %1$s 起支援</string>
++  <string name="compat_cap_screenshot_title">無障礙全螢幕截圖</string>
++  <string name="compat_cap_screenshot_desc">透過無障礙服務進行系統層級螢幕截圖。</string>
++  <string name="compat_cap_exact_alarm_title">精確鬧鐘排程</string>
++  <string name="compat_cap_exact_alarm_desc">排程任務的精確鬧鐘與系統授權頁。</string>
++  <string name="compat_cap_blur_title">模糊與玻璃效果</string>
++  <string name="compat_cap_blur_desc">基於 RenderEffect 的模糊與玻璃背景渲染。</string>
++  <string name="compat_cap_app_locale_title">應用程式層級語言</string>
++  <string name="compat_cap_app_locale_desc">獨立於系統語言切換本應用程式語言。</string>
++  <string name="compat_cap_package_flags_title">型別化套件資訊查詢</string>
++  <string name="compat_cap_package_flags_desc">基於 PackageInfoFlags / ResolveInfoFlags 的應用程式與語音服務查詢。</string>
++  <string name="compat_cap_trusted_display_title">受信任背景虛擬螢幕</string>
++  <string name="compat_cap_trusted_display_desc">使用 VirtualDisplayConfig 的受信任、焦點與輸入法隔離旗標。</string>
++  <string name="compat_cap_window_screenshot_title">逐視窗截圖</string>
++  <string name="compat_cap_window_screenshot_desc">單獨擷取某個無障礙視窗，而非全螢幕。</string>
++  <string name="compat_cap_background_activity_title">背景啟動 Activity 明確授權</string>
++  <string name="compat_cap_background_activity_desc">ActivityOptions 的背景啟動 Activity 授權模式。</string>
++  <string name="compat_cap_live_update_title">Live Updates 即時更新</string>
++  <string name="compat_cap_live_update_desc">持續通知的 Live Updates / 流動雲端能力。</string>
+   <string name="conversation_stop_and_delete">停止任務並刪除</string>
+   <string name="conversation_stop_and_delete_message">此對話的任務將先停止，結果儲存後刪除對話。</string>
+   <string name="conversation_delete_save_failed">無法儲存或確認任務結果，對話尚未刪除。</string>
+@@ -10,6 +38,7 @@
+   <string name="tool_present_to_user">呈現到主畫面</string>
+   <string name="tool_present_to_user_description">將背景虛擬螢幕中已準備就緒的頁面無縫移交至實體主畫面。</string>
+   <string name="settings_virtual_display_title">背景虛擬螢幕執行</string>
++    <string name="settings_virtual_display_unsupported">需要 Android 14 及以上；當前系統無法提供受信任背景虛擬螢幕。</string>
+   <string name="overlay_virtual_canvas_auto">背景畫布</string>
+   <string name="overlay_virtual_canvas_takeover">手動接管中</string>
+   <string name="overlay_virtual_takeover">接管</string>
+diff --git a/app/src/main/res/values-night/styles.xml b/app/src/main/res/values-night/styles.xml
+index 399b1e30..27e051ff 100644
+--- a/app/src/main/res/values-night/styles.xml
++++ b/app/src/main/res/values-night/styles.xml
+@@ -1,14 +1,14 @@
+ <?xml version="1.0" encoding="utf-8"?>
+-<resources>
++<resources xmlns:tools="http://schemas.android.com/tools">
+     <style name="Theme.Eta" parent="@android:style/Theme.Material.NoActionBar">
+         <item name="android:windowBackground">#FF000000</item>
+         <item name="android:windowNoTitle">true</item>
+         <item name="android:windowActionBar">false</item>
+         <item name="android:windowLightStatusBar">false</item>
+         <item name="android:windowLightNavigationBar">false</item>
+-        <item name="android:windowSplashScreenBackground">#FF000000</item>
+-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/avd_splash_mascot</item>
+-        <item name="android:windowSplashScreenBehavior">icon_preferred</item>
++        <item name="android:windowSplashScreenBackground" tools:targetApi="31">#FF000000</item>
++        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/avd_splash_mascot</item>
++        <item name="android:windowSplashScreenBehavior" tools:targetApi="33">icon_preferred</item>
+     </style>
+ 
+     <style name="Theme.EtaVoiceAssistBridge" parent="@android:style/Theme.Material.NoActionBar">
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 54d28a06..0a0a3bf7 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -1,5 +1,33 @@
+ <?xml version="1.0" encoding="UTF-8"?>
+ <resources>
++    <string name="compat_screen_title">System compatibility</string>
++    <string name="compat_screen_summary">Version-gated features on this device</string>
++    <string name="compat_current_system">Current system</string>
++    <string name="compat_device_system">Android version</string>
++    <string name="compat_summary_title">Capability status</string>
++    <string name="compat_summary_desc">%1$d available, %2$d unavailable</string>
++    <string name="compat_unavailable_title">Unavailable on this device</string>
++    <string name="compat_available_title">Available on this device</string>
++    <string name="compat_requires_android">Requires %1$s or later; unavailable on this device</string>
++    <string name="compat_available_requires">Available since %1$s</string>
++    <string name="compat_cap_screenshot_title">Fullscreen accessibility screenshot</string>
++    <string name="compat_cap_screenshot_desc">System-level screen capture through the accessibility service.</string>
++    <string name="compat_cap_exact_alarm_title">Exact alarm scheduling</string>
++    <string name="compat_cap_exact_alarm_desc">Exact alarms and the system permission page for scheduled tasks.</string>
++    <string name="compat_cap_blur_title">Blur and glass effects</string>
++    <string name="compat_cap_blur_desc">RenderEffect-based blur and glass backdrop rendering.</string>
++    <string name="compat_cap_app_locale_title">Per-app language</string>
++    <string name="compat_cap_app_locale_desc">Switch the app language independently of the system language.</string>
++    <string name="compat_cap_package_flags_title">Typed package queries</string>
++    <string name="compat_cap_package_flags_desc">PackageInfoFlags / ResolveInfoFlags based app and speech service lookup.</string>
++    <string name="compat_cap_trusted_display_title">Trusted background virtual display</string>
++    <string name="compat_cap_trusted_display_desc">VirtualDisplayConfig with trusted, focus and IME isolation flags.</string>
++    <string name="compat_cap_window_screenshot_title">Per-window screenshot</string>
++    <string name="compat_cap_window_screenshot_desc">Capture an individual accessibility window instead of the whole screen.</string>
++    <string name="compat_cap_background_activity_title">Explicit background Activity launch</string>
++    <string name="compat_cap_background_activity_desc">ActivityOptions background activity start authorization mode.</string>
++    <string name="compat_cap_live_update_title">Live Updates</string>
++    <string name="compat_cap_live_update_desc">Ongoing notification Live Updates / fluid cloud integration.</string>
+     <string name="conversation_stop_and_delete">Stop task and delete</string>
+     <string name="conversation_stop_and_delete_message">The task in this conversation will stop first. The conversation will be deleted after its results are saved.</string>
+     <string name="conversation_delete_save_failed">Could not save or confirm the task results. The conversation has not been deleted.</string>
+@@ -10,6 +38,7 @@
+     <string name="tool_present_to_user">Present to main screen</string>
+     <string name="tool_present_to_user_description">Seamlessly hand off the prepared virtual display page to the physical main screen.</string>
+     <string name="settings_virtual_display_title">Background virtual display</string>
++    <string name="settings_virtual_display_unsupported">Requires Android 14 or later; this device cannot provide a trusted background display.</string>
+     <string name="overlay_virtual_canvas_auto">Background canvas</string>
+     <string name="overlay_virtual_canvas_takeover">Manual control</string>
+     <string name="overlay_virtual_takeover">Take over</string>
+diff --git a/app/src/main/res/values/styles.xml b/app/src/main/res/values/styles.xml
+index d363fd28..7125019b 100644
+--- a/app/src/main/res/values/styles.xml
++++ b/app/src/main/res/values/styles.xml
+@@ -1,14 +1,14 @@
+ <?xml version="1.0" encoding="utf-8"?>
+-<resources>
++<resources xmlns:tools="http://schemas.android.com/tools">
+     <style name="Theme.Eta" parent="@android:style/Theme.Material.Light.NoActionBar">
+         <item name="android:windowBackground">#FFFFFFFF</item>
+         <item name="android:windowNoTitle">true</item>
+         <item name="android:windowActionBar">false</item>
+         <item name="android:windowLightStatusBar">true</item>
+         <item name="android:windowLightNavigationBar">true</item>
+-        <item name="android:windowSplashScreenBackground">#FFFFFFFF</item>
+-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/avd_splash_mascot</item>
+-        <item name="android:windowSplashScreenBehavior">icon_preferred</item>
++        <item name="android:windowSplashScreenBackground" tools:targetApi="31">#FFFFFFFF</item>
++        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/avd_splash_mascot</item>
++        <item name="android:windowSplashScreenBehavior" tools:targetApi="33">icon_preferred</item>
+     </style>
+ 
+     <style name="Theme.EtaVoiceAssistBridge" parent="@android:style/Theme.Material.Light.NoActionBar">
+diff --git a/app/src/test/kotlin/io/github/mangi/eta/agent/runtime/AgentRuntimePolicyTest.kt b/app/src/test/kotlin/io/github/mangi/eta/agent/runtime/AgentRuntimePolicyTest.kt
+index 9d99695a..f3b44795 100644
+--- a/app/src/test/kotlin/io/github/mangi/eta/agent/runtime/AgentRuntimePolicyTest.kt
++++ b/app/src/test/kotlin/io/github/mangi/eta/agent/runtime/AgentRuntimePolicyTest.kt
+@@ -41,7 +41,9 @@ class AgentRuntimePolicyTest {
+                 deviceSensitiveReadTools = true,
+                 deviceSensitiveActionTools = true,
+                 subagentTools = true,
+-                virtualDisplay = true,
++                // 兼容分支：受信任虚拟屏需要 Android 14+（SdkCompat.supportsTrustedVirtualDisplay），
++                // 低版本强制关闭，即使偏好项缺省也不启用。
++                virtualDisplay = false,
+             ),
+             AgentRuntimePolicy.permissions(preferences),
+         )
+diff --git a/app/src/test/kotlin/io/github/mangi/eta/ui/state/AgentRunMessageProjectorTest.kt b/app/src/test/kotlin/io/github/mangi/eta/ui/state/AgentRunMessageProjectorTest.kt
+index 002d3685..e0563d4a 100644
+--- a/app/src/test/kotlin/io/github/mangi/eta/ui/state/AgentRunMessageProjectorTest.kt
++++ b/app/src/test/kotlin/io/github/mangi/eta/ui/state/AgentRunMessageProjectorTest.kt
+@@ -78,9 +78,11 @@ class AgentRunMessageProjectorTest {
+         assertEquals(listOf("流式半截", "第二段"), AgentRunMessageProjector.applyResult("run", multi, "合并全文", null)
+             .filterIsInstance<AgentMessageUi>().map { it.content })
+ 
++        // 终态正文为空时保留已流式渲染的半截回答，并在其后追加失败提示。
+         val failed = AgentRunMessageProjector.applyResult("run", single, "", SystemNoticeCode.RuntimeFailed, "错误")
+-        val notice = failed.single() as SystemNoticeMessageUi
+-        assertEquals(single.single().id, notice.id)
++        assertEquals(2, failed.size)
++        assertEquals("流式半截", (failed[0] as AgentMessageUi).content)
++        val notice = failed[1] as SystemNoticeMessageUi
+         assertEquals("错误", notice.detail)
+ 
+         val empty = AgentRunMessageProjector.applyResult("other", emptyList(), "回答", null)
+diff --git a/gradle.properties b/gradle.properties
+index 768417b3..24c9c3b3 100644
+--- a/gradle.properties
++++ b/gradle.properties
+@@ -25,3 +25,4 @@ kotlin.code.style=official
+ # resources declared in the library itself and none from the library's dependencies,
+ # thereby reducing the size of the R class for that library
+ android.nonTransitiveRClass=true
++ANDROID_NDK_HOME=/opt/android-sdk/ndk/30.0.16248370
+diff --git a/scripts/build-terminal-native.sh b/scripts/build-terminal-native.sh
+index c1d8f029..51751b6c 100755
+--- a/scripts/build-terminal-native.sh
++++ b/scripts/build-terminal-native.sh
+@@ -32,7 +32,7 @@ eta_toolchain="$eta_ndk/toolchains/llvm/prebuilt/$eta_host/bin"
+ eta_sources=${ETA_NATIVE_SOURCES:-$eta_repo/.analysis/eta-native-sources}
+ eta_build=${ETA_NATIVE_BUILD:-$eta_repo/.analysis/eta-native-build}
+ eta_output="$eta_repo/app/src/main/jniLibs"
+-eta_api=34
++eta_api=30
+ trap 'printf "本地构建失败，请检查 %s 下的 configure.log / build.log。\n" "$eta_build" >&2' ERR
+ mkdir -p "$eta_sources" "$eta_build/tools" "$eta_output"
+ ln -sf "$eta_toolchain/llvm-readelf" "$eta_build/tools/readelf"
+diff --git a/version.properties b/version.properties
+index 6022c04f..c714bc86 100644
+--- a/version.properties
++++ b/version.properties
+@@ -1,3 +1,3 @@
+ # versionCode 规则：yyyyMMdd + 两位当日序号（01 起），发版时随 versionName 一起手动递增。
+-versionCode=2026122901
+-versionName=4.0.4
++versionCode=2026122905
++versionName=4.0.4-universal

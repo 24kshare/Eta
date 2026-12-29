@@ -1,5 +1,11 @@
 package io.github.mangi.eta.agent.runtime
 
+import io.github.mangi.eta.core.compatClearFitInsets
+import io.github.mangi.eta.core.compatCurrentWindowInsets
+import io.github.mangi.eta.core.compatCurrentWindowBounds
+import androidx.core.view.WindowInsetsCompat
+import io.github.mangi.eta.core.compatCornerRadius
+import io.github.mangi.eta.core.SdkCompat
 import android.content.Context
 import android.graphics.PixelFormat
 import android.graphics.Rect
@@ -64,6 +70,7 @@ import top.yukonga.miuix.kmp.squircle.LocalSquircleEnabled
  *   拖拽、磁吸、展开与收起期间 **0 次窗口尺寸重排、0 次 Surface 缓冲区重建**，从根源消除跨进程 `relayoutWindow` 的闪跳与系统升降动画干扰；
  * - 收起态的局部点按与拖拽由完全透明不绘制（`willNotDraw = true`）的小尺寸 `touchProxyView` 接收，窗口外 100% 触摸直通下层应用。
  */
+@android.annotation.SuppressLint("NewApi")
 internal class AgentRuntimeOverlayHost(
     private val serviceContext: Context,
     private val lifecycleOwner: LifecycleOwner,
@@ -553,12 +560,14 @@ internal class AgentRuntimeOverlayHost(
 
     private fun installGlobalInsetsMonitor(fullScreenView: View) {
         fullScreenView.setOnApplyWindowInsetsListener { _, windowInsets ->
-            val imePx = windowInsets.getInsets(WindowInsets.Type.ime()).bottom.coerceAtLeast(0)
+            // WindowInsets.Type 是 Android 11（API 30）新增，统一用 WindowInsetsCompat。
+            val compatInsets = WindowInsetsCompat.toWindowInsetsCompat(windowInsets)
+            val imePx = compatInsets.getInsets(WindowInsetsCompat.Type.ime()).bottom.coerceAtLeast(0)
             if (imePx != latestImeBottomPx) {
                 latestImeBottomPx = imePx
                 refreshViewportAndRelayout(animateShift = true)
             } else {
-                val nextVp = buildViewportFromWindowInsets(windowInsets)
+                val nextVp = buildViewportFromWindowInsets(compatInsets)
                 if (nextVp != spatialState.viewport) {
                     refreshViewportAndRelayout(animateShift = false)
                 }
@@ -751,7 +760,10 @@ internal class AgentRuntimeOverlayHost(
 
     private fun registerResultCardBack(view: View) {
         unregisterResultCardBack()
-        val dispatcher = view.findOnBackInvokedDispatcher() ?: run {
+        // 系统返回回调需要 Android 13（API 33）+；低版本使用系统默认返回键处理。
+        val dispatcher: OnBackInvokedDispatcher? =
+            if (SdkCompat.atLeast33) view.findOnBackInvokedDispatcher() else null
+        if (dispatcher == null) {
             AndroidAgentLogger.warn("Agent runtime result card back dispatcher unavailable")
             return
         }
@@ -809,7 +821,7 @@ internal class AgentRuntimeOverlayHost(
             y = 0
             windowAnimations = 0
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
-            setFitInsetsTypes(0)
+            compatClearFitInsets()
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
     }
@@ -827,7 +839,7 @@ internal class AgentRuntimeOverlayHost(
             x = compact.x
             y = compact.y
             windowAnimations = 0
-            setFitInsetsTypes(0)
+            compatClearFitInsets()
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
     }
@@ -836,39 +848,29 @@ internal class AgentRuntimeOverlayHost(
         val density = serviceContext.resources.displayMetrics.density.coerceAtLeast(1f)
         val wm = (overlayContext().getSystemService(Context.WINDOW_SERVICE) as? WindowManager)
             ?: windowManager
-        val metrics = wm?.currentWindowMetrics
-        if (metrics == null) {
-            val dm = serviceContext.resources.displayMetrics
-            return OverlayViewport(
-                widthPx = dm.widthPixels.coerceAtLeast(1),
-                heightPx = dm.heightPixels.coerceAtLeast(1),
-                safeTopPx = dpToPx(28),
-                safeBottomPx = dpToPx(24),
-                imeBottomPx = latestImeBottomPx,
-                density = density,
-            )
-        }
+        val bounds = wm?.compatCurrentWindowBounds()
+        val insets = wm?.compatCurrentWindowInsets() ?: WindowInsetsCompat.Builder().build()
         return buildViewportFromWindowInsets(
-            windowInsets = metrics.windowInsets,
-            bounds = metrics.bounds,
+            windowInsets = insets,
+            bounds = bounds,
             density = density,
         )
     }
 
     private fun buildViewportFromWindowInsets(
-        windowInsets: WindowInsets,
+        windowInsets: WindowInsetsCompat,
         bounds: Rect? = (overlayContext().getSystemService(Context.WINDOW_SERVICE) as? WindowManager)
-            ?.currentWindowMetrics?.bounds,
+            ?.compatCurrentWindowBounds(),
         density: Float = serviceContext.resources.displayMetrics.density.coerceAtLeast(1f),
     ): OverlayViewport {
         val dm = serviceContext.resources.displayMetrics
         val width = bounds?.width()?.takeIf { it > 0 } ?: dm.widthPixels.coerceAtLeast(1)
         val height = bounds?.height()?.takeIf { it > 0 } ?: dm.heightPixels.coerceAtLeast(1)
         val sysBars = windowInsets.getInsetsIgnoringVisibility(
-            WindowInsets.Type.statusBars() or WindowInsets.Type.displayCutout(),
+            WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout(),
         )
-        val navBars = windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars())
-        val ime = windowInsets.getInsets(WindowInsets.Type.ime()).bottom
+        val navBars = windowInsets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars())
+        val ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime()).bottom
         val effectiveIme = max(latestImeBottomPx, ime).coerceAtLeast(0)
         return OverlayViewport(
             widthPx = width,
@@ -913,7 +915,7 @@ internal class AgentRuntimeOverlayHost(
             ?.getDisplay(Display.DEFAULT_DISPLAY)
         val fallback = dpToPx(FALLBACK_SCREEN_CORNER_DP).toFloat()
         fun radius(position: Int): Float =
-            display?.getRoundedCorner(position)?.radius?.takeIf { it > 0 }?.toFloat() ?: fallback
+            display?.compatCornerRadius(position)?.takeIf { it > 0 }?.toFloat() ?: fallback
         return ScreenCornerRadii(
             topLeft = radius(RoundedCorner.POSITION_TOP_LEFT),
             topRight = radius(RoundedCorner.POSITION_TOP_RIGHT),

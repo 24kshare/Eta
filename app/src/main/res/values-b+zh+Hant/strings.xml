@@ -1,5 +1,33 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <resources>
+  <string name="compat_screen_title">系統相容性</string>
+  <string name="compat_screen_summary">檢視各功能所需的最低系統版本</string>
+  <string name="compat_current_system">目前系統</string>
+  <string name="compat_device_system">Android 版本</string>
+  <string name="compat_summary_title">能力狀態</string>
+  <string name="compat_summary_desc">可用 %1$d 項，不可用 %2$d 項</string>
+  <string name="compat_unavailable_title">目前系統不可用</string>
+  <string name="compat_available_title">目前系統可用</string>
+  <string name="compat_requires_android">需要 %1$s 及以上，目前系統不支援</string>
+  <string name="compat_available_requires">自 %1$s 起支援</string>
+  <string name="compat_cap_screenshot_title">無障礙全螢幕截圖</string>
+  <string name="compat_cap_screenshot_desc">透過無障礙服務進行系統層級螢幕截圖。</string>
+  <string name="compat_cap_exact_alarm_title">精確鬧鐘排程</string>
+  <string name="compat_cap_exact_alarm_desc">排程任務的精確鬧鐘與系統授權頁。</string>
+  <string name="compat_cap_blur_title">模糊與玻璃效果</string>
+  <string name="compat_cap_blur_desc">基於 RenderEffect 的模糊與玻璃背景渲染。</string>
+  <string name="compat_cap_app_locale_title">應用程式層級語言</string>
+  <string name="compat_cap_app_locale_desc">獨立於系統語言切換本應用程式語言。</string>
+  <string name="compat_cap_package_flags_title">型別化套件資訊查詢</string>
+  <string name="compat_cap_package_flags_desc">基於 PackageInfoFlags / ResolveInfoFlags 的應用程式與語音服務查詢。</string>
+  <string name="compat_cap_trusted_display_title">受信任背景虛擬螢幕</string>
+  <string name="compat_cap_trusted_display_desc">使用 VirtualDisplayConfig 的受信任、焦點與輸入法隔離旗標。</string>
+  <string name="compat_cap_window_screenshot_title">逐視窗截圖</string>
+  <string name="compat_cap_window_screenshot_desc">單獨擷取某個無障礙視窗，而非全螢幕。</string>
+  <string name="compat_cap_background_activity_title">背景啟動 Activity 明確授權</string>
+  <string name="compat_cap_background_activity_desc">ActivityOptions 的背景啟動 Activity 授權模式。</string>
+  <string name="compat_cap_live_update_title">Live Updates 即時更新</string>
+  <string name="compat_cap_live_update_desc">持續通知的 Live Updates / 流動雲端能力。</string>
   <string name="conversation_stop_and_delete">停止任務並刪除</string>
   <string name="conversation_stop_and_delete_message">此對話的任務將先停止，結果儲存後刪除對話。</string>
   <string name="conversation_delete_save_failed">無法儲存或確認任務結果，對話尚未刪除。</string>
@@ -10,6 +38,7 @@
   <string name="tool_present_to_user">呈現到主畫面</string>
   <string name="tool_present_to_user_description">將背景虛擬螢幕中已準備就緒的頁面無縫移交至實體主畫面。</string>
   <string name="settings_virtual_display_title">背景虛擬螢幕執行</string>
+    <string name="settings_virtual_display_unsupported">需要 Android 14 及以上；當前系統無法提供受信任背景虛擬螢幕。</string>
   <string name="overlay_virtual_canvas_auto">背景畫布</string>
   <string name="overlay_virtual_canvas_takeover">手動接管中</string>
   <string name="overlay_virtual_takeover">接管</string>

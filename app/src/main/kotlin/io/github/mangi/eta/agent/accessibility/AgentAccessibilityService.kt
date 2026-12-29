@@ -1,5 +1,8 @@
 package io.github.mangi.eta.agent.accessibility
 
+import android.util.SparseArray
+import io.github.mangi.eta.core.SdkCompat
+import io.github.mangi.eta.core.safeUniqueId
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.ClipData
@@ -281,8 +284,20 @@ class AgentAccessibilityService : AccessibilityService() {
         if (point.x > 0 && point.y > 0) point.x to point.y else null
     }.getOrNull()
 
+    /** getWindowsOnAllDisplays 是 Android 11（API 30）新增；Android 10 只有默认屏 windows。 */
+    @android.annotation.SuppressLint("NewApi")
+    private fun accessibilityWindowsByDisplay(): SparseArray<List<AccessibilityWindowInfo>> =
+        if (SdkCompat.atLeast30) {
+            windowsOnAllDisplays
+        } else {
+            @Suppress("DEPRECATION")
+            SparseArray<List<AccessibilityWindowInfo>>().apply {
+                put(android.view.Display.DEFAULT_DISPLAY, windows.orEmpty())
+            }
+        }
+
     private fun selectedWindowOnDisplay(displayId: Int): AccessibilityWindowInfo? =
-        windowsOnAllDisplays.get(displayId).orEmpty()
+        accessibilityWindowsByDisplay()[displayId].orEmpty()
             .asSequence()
             .filter { window ->
                 window.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY &&
@@ -306,7 +321,7 @@ class AgentAccessibilityService : AccessibilityService() {
         runAccessibilityQuery {
             var inspectedRoot = false
             var hasUnknownRelevantWindow = false
-            val displayWindows = windowsOnAllDisplays.get(android.view.Display.DEFAULT_DISPLAY).orEmpty()
+            val displayWindows = accessibilityWindowsByDisplay()[android.view.Display.DEFAULT_DISPLAY].orEmpty()
             for (window in displayWindows) {
                 queryExecutor.ensureActive()
                 val root = window.root
@@ -398,7 +413,8 @@ class AgentAccessibilityService : AccessibilityService() {
         ) { observation ->
             // 系统可能在滚动后清掉节点缓存，source 必须复制事件后在后台解析。
             val eventCopy = try {
-                AccessibilityEvent(event)
+                // obtain(AccessibilityEvent) 在 API 18+ 均可用，替代 API 30 的拷贝构造器。
+                AccessibilityEvent.obtain(event)
             } catch (error: RuntimeException) {
                 AndroidAgentLogger.warnThrottled("scroll_event_copy") {
                     "Agent accessibility action=observe_scroll_event " +
@@ -418,7 +434,9 @@ class AgentAccessibilityService : AccessibilityService() {
 
     private fun resolveScrollSignal(event: AccessibilityEvent): ScrollSignal? {
         val source = try {
-            event.getSource(0)
+            // getSource(int) 是 API 33 重载；旧系统用无参 getSource()。
+            @Suppress("DEPRECATION")
+            if (Build.VERSION.SDK_INT >= 33) event.getSource(0) else event.source
         } catch (error: RuntimeException) {
             AndroidAgentLogger.warnThrottled("scroll_event_source") {
                 "Agent accessibility action=resolve_scroll_event " +
@@ -438,7 +456,7 @@ class AgentAccessibilityService : AccessibilityService() {
             maxScrollY = event.maxScrollY,
             fromIndex = event.fromIndex,
             toIndex = event.toIndex,
-            sourceUniqueId = source.uniqueId.orEmpty(),
+            sourceUniqueId = source.safeUniqueId(),
             sourceViewId = source.viewIdResourceName.orEmpty(),
             sourceClassName = source.className?.toString().orEmpty(),
             sourceBounds = source.boundsInScreenRect(),
@@ -1101,6 +1119,10 @@ class AgentAccessibilityService : AccessibilityService() {
     fun imeEnter(
         displayId: Int = android.view.Display.DEFAULT_DISPLAY,
     ): NodeActionResult {
+        // ACTION_IME_ENTER 是 Android 11（API 30）新增；Android 10 不可用（适合 Android 11+）。
+        if (!SdkCompat.atLeast30) {
+            return NodeActionResult.failure("UNSUPPORTED", "ACTION_IME_ENTER 需要 Android 11 及以上")
+        }
         val connectionToken = serviceToken
         val node = runAccessibilityQuery { findFocusedEditableNode(displayId) }
             ?: return NodeActionResult.failure("NO_FOCUSED_EDITABLE", "没有获得输入焦点的可编辑节点")
@@ -1416,7 +1438,8 @@ class AgentAccessibilityService : AccessibilityService() {
             }
             val gesture = runCatching {
                 GestureDescription.Builder().apply {
-                    if (displayId != android.view.Display.DEFAULT_DISPLAY) {
+                    // GestureDescription.Builder.setDisplayId 是 Android 11（API 30）新增。
+                    if (SdkCompat.atLeast30 && displayId != android.view.Display.DEFAULT_DISPLAY) {
                         setDisplayId(displayId)
                     }
                     addStroke(GestureDescription.StrokeDescription(path, 0, durationMs))
@@ -1820,7 +1843,7 @@ class AgentAccessibilityService : AccessibilityService() {
 
         private fun AccessibilityNodeInfo.toIdentity(): AccessibilityNodeIdentity =
             AccessibilityNodeIdentity(
-                uniqueId = uniqueId.orEmpty(),
+                uniqueId = safeUniqueId(),
                 windowId = windowId,
                 packageName = packageName?.toString().orEmpty(),
                 className = className?.toString().orEmpty(),
@@ -1860,7 +1883,7 @@ class AgentAccessibilityService : AccessibilityService() {
             if (!runCatching { node.refresh() }.getOrDefault(false)) return null
             if (!node.isVisibleToUser || !node.isEnabled) return null
             val refreshedIdentity = AccessibilityNodeIdentity(
-                uniqueId = node.uniqueId.orEmpty(),
+                uniqueId = node.safeUniqueId(),
                 windowId = node.windowId,
                 packageName = node.packageName?.toString().orEmpty(),
                 className = node.className?.toString().orEmpty(),
@@ -1884,7 +1907,7 @@ class AgentAccessibilityService : AccessibilityService() {
             fun capture(node: AccessibilityNodeInfo): NodeActionTarget = NodeActionTarget(
                 node = node,
                 identity = AccessibilityNodeIdentity(
-                    uniqueId = node.uniqueId.orEmpty(),
+                    uniqueId = node.safeUniqueId(),
                     windowId = node.windowId,
                     packageName = node.packageName?.toString().orEmpty(),
                     className = node.className?.toString().orEmpty(),

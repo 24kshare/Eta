@@ -22,10 +22,12 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.overlay.AgentOverlayStatus
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
+import io.github.mangi.eta.core.SdkCompat
 import io.github.mangi.eta.ui.MainActivity
 import java.util.concurrent.atomic.AtomicLong
 
 /** 只在用户任务存活期间持有前台执行生命周期；进程被系统停止后不重放任务。 */
+@android.annotation.SuppressLint("NewApi")
 internal class AgentExecutionService : Service() {
     private val stopQueue = ExecutionStopQueue { failure ->
         AndroidAgentLogger.warn("Execution task stop failed: type=${failure.safeLogType()}")
@@ -85,7 +87,14 @@ internal class AgentExecutionService : Service() {
         if (foregroundActive || startRejected) return
         leases.attachOwner(owner)
         try {
-            startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            if (SdkCompat.atLeast34) {
+                // Android 14+：targetSdk 34 起必须显式声明前台服务类型。
+                startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            } else {
+                // Android 11–13：specialUse 类型是 API 34 才有的，旧系统无法识别，
+                // 用两参重载避免 IllegalArgumentException 导致 Agent / 终端全部不可用。
+                startForeground(NOTIFICATION_ID, notification())
+            }
             foregroundActive = true
         } catch (failure: RuntimeException) {
             startRejected = true

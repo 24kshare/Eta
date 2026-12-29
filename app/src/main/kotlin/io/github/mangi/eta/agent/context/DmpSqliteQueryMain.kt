@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.context
 
+import io.github.mangi.eta.core.readNBytesCompat
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
@@ -35,7 +36,7 @@ internal object DmpSqliteQueryMain {
 
     private fun executeFromStdin(): DmpQueryResult {
         if (Process.myUid() != 0) return DmpQueryResult.Failure("ROOT_REQUIRED")
-        val input = System.`in`.readNBytes(DmpSqliteProtocol.MAX_INPUT_BYTES + 1)
+        val input = System.`in`.readNBytesCompat(DmpSqliteProtocol.MAX_INPUT_BYTES + 1)
         if (input.size > DmpSqliteProtocol.MAX_INPUT_BYTES) {
             return DmpQueryResult.Failure("DMP_INVALID_QUERY")
         }

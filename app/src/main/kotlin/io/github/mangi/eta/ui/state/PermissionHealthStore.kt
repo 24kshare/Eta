@@ -1,5 +1,7 @@
 package io.github.mangi.eta.ui.state
 
+import io.github.mangi.eta.core.isPublicStorageGranted
+import android.os.Build
 import android.Manifest
 import android.app.AlarmManager
 import android.content.ComponentName
@@ -61,10 +63,11 @@ private fun buildPermissionHealthState(context: Context): PermissionHealthUiStat
     val accessibilityEnabled = isAgentAccessibilityEnabled(context) || AgentAccessibilityService.isAvailable()
     val rootEnabled = RootAccess.isGranted
     val notificationsEnabled = context.getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled()
-    val exactAlarmEnabled = runCatching {
+    // canScheduleExactAlarms 是 Android 12（API 31）新增；Android 11 及以下精确闹钟默认可用。
+    val exactAlarmEnabled = if (Build.VERSION.SDK_INT < 31) true else runCatching {
         context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == true
     }.getOrDefault(false)
-    val allFilesEnabled = Environment.isExternalStorageManager()
+    val allFilesEnabled = isPublicStorageGranted()
     val microphoneEnabled = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     val locationAccess = DeviceLocationProvider.accessState(context)
     val notificationHistoryEnabled = io.github.mangi.eta.agent.device.AgentNotificationHistoryService.isEnabled(context)

@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.voice
 
+import io.github.mangi.eta.core.SdkCompat
 import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
@@ -112,16 +113,18 @@ class EtaRecognitionService : RecognitionService() {
         override fun onEvent(eventType: Int, params: Bundle) = Unit
 
         override fun onSegmentResults(segmentResults: Bundle) {
-            runCatching { callback.segmentResults(segmentResults) }
+            // 分段识别是 Android 13（API 33）新增回调，低版本直接忽略。
+            if (SdkCompat.atLeast33) runCatching { callback.segmentResults(segmentResults) }
         }
 
         override fun onEndOfSegmentedSession() {
-            runCatching { callback.endOfSegmentedSession() }
+            if (SdkCompat.atLeast33) runCatching { callback.endOfSegmentedSession() }
             releaseRecognizer(callback)
         }
 
         override fun onLanguageDetection(results: Bundle) {
-            runCatching { callback.languageDetection(results) }
+            // 语种检测是 Android 14（API 34）新增回调。
+            if (SdkCompat.atLeast34) runCatching { callback.languageDetection(results) }
         }
     }
 }

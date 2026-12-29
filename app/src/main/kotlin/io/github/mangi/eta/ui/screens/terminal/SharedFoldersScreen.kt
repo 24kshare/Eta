@@ -1,5 +1,6 @@
 package io.github.mangi.eta.ui.screens.terminal
 
+import io.github.mangi.eta.core.isPublicStorageGranted
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -96,7 +97,7 @@ internal fun SharedFoldersScreen(
     if (removeTarget != null) retainedRemoveTarget = removeTarget
     var notice by remember { mutableStateOf<String?>(null) }
     val publicAccessLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (Environment.isExternalStorageManager()) {
+        if (isPublicStorageGranted()) {
             pickerSession += 1
             showPicker = true
         } else {
@@ -117,7 +118,7 @@ internal fun SharedFoldersScreen(
     LaunchedEffect(Unit) { refreshSources(mounts) }
 
     val onAddMountClick: () -> Unit = {
-        if (TerminalRuntime.rootAvailable || Environment.isExternalStorageManager()) {
+        if (TerminalRuntime.rootAvailable || isPublicStorageGranted()) {
             pickerSession += 1
             showPicker = true
         } else {

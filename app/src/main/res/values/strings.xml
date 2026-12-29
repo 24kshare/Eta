@@ -1,5 +1,33 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <resources>
+    <string name="compat_screen_title">System compatibility</string>
+    <string name="compat_screen_summary">Version-gated features on this device</string>
+    <string name="compat_current_system">Current system</string>
+    <string name="compat_device_system">Android version</string>
+    <string name="compat_summary_title">Capability status</string>
+    <string name="compat_summary_desc">%1$d available, %2$d unavailable</string>
+    <string name="compat_unavailable_title">Unavailable on this device</string>
+    <string name="compat_available_title">Available on this device</string>
+    <string name="compat_requires_android">Requires %1$s or later; unavailable on this device</string>
+    <string name="compat_available_requires">Available since %1$s</string>
+    <string name="compat_cap_screenshot_title">Fullscreen accessibility screenshot</string>
+    <string name="compat_cap_screenshot_desc">System-level screen capture through the accessibility service.</string>
+    <string name="compat_cap_exact_alarm_title">Exact alarm scheduling</string>
+    <string name="compat_cap_exact_alarm_desc">Exact alarms and the system permission page for scheduled tasks.</string>
+    <string name="compat_cap_blur_title">Blur and glass effects</string>
+    <string name="compat_cap_blur_desc">RenderEffect-based blur and glass backdrop rendering.</string>
+    <string name="compat_cap_app_locale_title">Per-app language</string>
+    <string name="compat_cap_app_locale_desc">Switch the app language independently of the system language.</string>
+    <string name="compat_cap_package_flags_title">Typed package queries</string>
+    <string name="compat_cap_package_flags_desc">PackageInfoFlags / ResolveInfoFlags based app and speech service lookup.</string>
+    <string name="compat_cap_trusted_display_title">Trusted background virtual display</string>
+    <string name="compat_cap_trusted_display_desc">VirtualDisplayConfig with trusted, focus and IME isolation flags.</string>
+    <string name="compat_cap_window_screenshot_title">Per-window screenshot</string>
+    <string name="compat_cap_window_screenshot_desc">Capture an individual accessibility window instead of the whole screen.</string>
+    <string name="compat_cap_background_activity_title">Explicit background Activity launch</string>
+    <string name="compat_cap_background_activity_desc">ActivityOptions background activity start authorization mode.</string>
+    <string name="compat_cap_live_update_title">Live Updates</string>
+    <string name="compat_cap_live_update_desc">Ongoing notification Live Updates / fluid cloud integration.</string>
     <string name="conversation_stop_and_delete">Stop task and delete</string>
     <string name="conversation_stop_and_delete_message">The task in this conversation will stop first. The conversation will be deleted after its results are saved.</string>
     <string name="conversation_delete_save_failed">Could not save or confirm the task results. The conversation has not been deleted.</string>
@@ -10,6 +38,7 @@
     <string name="tool_present_to_user">Present to main screen</string>
     <string name="tool_present_to_user_description">Seamlessly hand off the prepared virtual display page to the physical main screen.</string>
     <string name="settings_virtual_display_title">Background virtual display</string>
+    <string name="settings_virtual_display_unsupported">Requires Android 14 or later; this device cannot provide a trusted background display.</string>
     <string name="overlay_virtual_canvas_auto">Background canvas</string>
     <string name="overlay_virtual_canvas_takeover">Manual control</string>
     <string name="overlay_virtual_takeover">Take over</string>

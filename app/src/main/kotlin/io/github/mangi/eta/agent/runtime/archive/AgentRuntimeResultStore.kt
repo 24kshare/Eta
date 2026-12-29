@@ -56,6 +56,15 @@ internal object AgentRuntimeResultStore {
         }
     }
 
+    /** 同进程兜底读取：终态在发送前落盘，交付失败时按 runId 取回完整结果。 */
+    fun find(context: Context, runId: String): AgentRuntimeWire.CompletedRun? {
+        if (runId.isBlank()) return null
+        val appContext = context.applicationContext
+        return runBlocking(Dispatchers.IO) {
+            EtaDatabase.get(appContext).runtimeRunDao().resultByRunId(runId)?.toDomain()
+        }
+    }
+
     fun readOwned(context: Context, runId: String, owner: String): AgentRuntimeWire.CompletedRun? = runBlocking(Dispatchers.IO) {
         EtaDatabase.get(context.applicationContext).runtimeRunDao().ownedResult(runId, owner)?.toDomain()
     }

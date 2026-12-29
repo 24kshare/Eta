@@ -1,14 +1,17 @@
 package io.github.mangi.eta.agent.tool.device
 
+import android.os.Build
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import io.github.mangi.eta.agent.device.DeviceToolContract
+import io.github.mangi.eta.core.SdkCompat
 import org.json.JSONArray
 import org.json.JSONObject
 
 /** 包详情通过当前用户的 PackageManager 读取，权限列表单独分页。 */
+@android.annotation.SuppressLint("NewApi")
 internal class AppInspectionTool(private val context: Context) {
     fun inspect(args: JSONObject): JSONObject {
         val userId = DeviceToolContract.appUserId(context)
@@ -23,10 +26,16 @@ internal class AppInspectionTool(private val context: Context) {
             return DeviceToolContract.failure("INVALID_ARGUMENT", "权限偏移必须非负，permission_limit 必须在 1 到 200 之间")
         }
         val manager = context.packageManager
+        val packageFlags = PackageManager.GET_PERMISSIONS or PackageManager.MATCH_DISABLED_COMPONENTS
         val info = try {
-            manager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(
-                (PackageManager.GET_PERMISSIONS or PackageManager.MATCH_DISABLED_COMPONENTS).toLong(),
-            ))
+            // PackageInfoFlags 是 Android 13（API 33）引入的；11/12 必须用 int flags 旧重载，
+            // 否则 NoClassDefFoundError 会直接打断工具调用。
+            if (SdkCompat.supportsPackageFlags) {
+                manager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(packageFlags.toLong()))
+            } else {
+                @Suppress("DEPRECATION")
+                manager.getPackageInfo(packageName, packageFlags)
+            }
         } catch (_: PackageManager.NameNotFoundException) {
             val allVisible = context.checkSelfPermission(Manifest.permission.QUERY_ALL_PACKAGES) == PackageManager.PERMISSION_GRANTED
             return DeviceToolContract.failure(
@@ -68,6 +77,15 @@ internal class AppInspectionTool(private val context: Context) {
     }
 
     private fun installSource(manager: PackageManager, packageName: String): JSONObject = try {
+        if (Build.VERSION.SDK_INT < 30) {
+            // getInstallSourceInfo 是 Android 11（API 30）新增；Android 10 仅能获取安装来源包名。
+            @Suppress("DEPRECATION")
+            return JSONObject()
+                .put("available", true)
+                .put("installing_package", manager.getInstallerPackageName(packageName) ?: JSONObject.NULL)
+                .put("initiating_package", JSONObject.NULL)
+                .put("originating_package", JSONObject.NULL)
+        }
         val source = manager.getInstallSourceInfo(packageName)
         JSONObject().put("available", true)
             .put("installing_package", source.installingPackageName ?: JSONObject.NULL)

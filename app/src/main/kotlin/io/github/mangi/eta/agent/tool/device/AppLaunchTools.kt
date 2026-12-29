@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.tool.device
 
+import io.github.mangi.eta.core.SdkCompat
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -18,6 +19,7 @@ import org.json.JSONObject
 /**
  * 负责应用检索、应用启动（含虚拟屏/主屏路由与窗口确认）、URI 跳转以及将虚拟屏应用移交主屏展示。
  */
+@android.annotation.SuppressLint("NewApi")
 internal class AppLaunchTools(
     private val logger: AgentLogger,
     private val requireContext: () -> Context,
@@ -313,10 +315,14 @@ internal class AppLaunchTools(
         val context = requireContext()
         val packageManager = context.packageManager
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val resolveInfos = packageManager.queryIntentActivities(
-            intent,
-            PackageManager.ResolveInfoFlags.of(0L),
-        )
+        // ResolveInfoFlags 是 Android 13（API 33）引入的；11/12 上此调用会抛
+        // NoClassDefFoundError，导致"启动应用"工具整体失效，这里走旧重载。
+        val resolveInfos = if (SdkCompat.supportsPackageFlags) {
+            packageManager.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0L))
+        } else {
+            @Suppress("DEPRECATION")
+            packageManager.queryIntentActivities(intent, 0)
+        }
         val apps = linkedMapOf<String, AppInfo>()
         resolveInfos.forEach { resolveInfo ->
             val activityInfo = resolveInfo.activityInfo ?: return@forEach

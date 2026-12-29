@@ -44,7 +44,12 @@ internal data class AgentDeviceProfile(
             model = Build.MODEL.orEmpty(),
             androidRelease = Build.VERSION.RELEASE.orEmpty(),
             sdkInt = Build.VERSION.SDK_INT,
-            socModel = Build.SOC_MODEL.orEmpty().takeUnless { it.equals("unknown", ignoreCase = true) }.orEmpty(),
+            // Build.SOC_MODEL 是 Android 12（API 31）新增，低版本留空。
+            socModel = if (Build.VERSION.SDK_INT >= 31) {
+                Build.SOC_MODEL.orEmpty().takeUnless { it.equals("unknown", ignoreCase = true) }.orEmpty()
+            } else {
+                ""
+            },
         )
     }
 }

@@ -1,5 +1,6 @@
 package io.github.mangi.eta.ui.screens.characters
 
+import io.github.mangi.eta.core.SdkCompat
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -127,7 +128,8 @@ internal fun CharacterHero(
                 image = image,
                 modifier = Modifier
                     .matchParentSize()
-                    .blur(56.dp)
+                    // RenderEffect 模糊是 Android 12（API 31）+ 才支持；低版本直接跳过，避免空操作。
+                    .then(if (SdkCompat.supportsBlur) Modifier.blur(56.dp) else Modifier)
                     .alpha(0.36f),
             )
             Box(

@@ -14,12 +14,20 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.mangi.eta.R
+import io.github.mangi.eta.core.SdkCompat
 import io.github.mangi.eta.data.repository.LanguageSettingsRepository
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 
+/**
+ * 应用级语言入口（LocaleManager / API 33+）。
+ * 低版本上保持显示但置灰，并在摘要里写明所需系统版本，避免直接隐藏造成困惑。
+ */
+@android.annotation.SuppressLint("NewApi")
 @Composable
 internal fun LanguagePreference(
     summary: String? = null,
+    enabled: Boolean = SdkCompat.supportsAppLocale,
+    disabledSummary: String? = null,
     startAction: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -56,7 +64,7 @@ internal fun LanguagePreference(
         locales.indexOfFirst { LocaleList.matchesLanguageAndScript(it, selected) } + 1
     } ?: 0
     val onSelect: (Int) -> Unit = { index ->
-        if (index in labels.indices) {
+        if (enabled && index in labels.indices) {
             repository.selectLocale(if (index == 0) null else locales[index - 1])
             selectedLocale = repository.selectedLocale()
         }
@@ -64,11 +72,12 @@ internal fun LanguagePreference(
 
     GlassDropdownPreference(
         title = stringResource(R.string.settings_language),
-        summary = summary,
+        summary = if (enabled) summary else disabledSummary ?: summary,
         items = labels,
         selectedIndex = selectedIndex,
         backdrop = currentGlassOverlayBackdrop(),
         startAction = startAction,
+        enabled = enabled,
         onSelectedIndexChange = onSelect,
     )
 }

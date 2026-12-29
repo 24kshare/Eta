@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.voice.ui
 
+import io.github.mangi.eta.core.compatCornerRadius
 import android.content.Context
 import android.graphics.BlurMaskFilter
 import android.graphics.LinearGradient
@@ -93,10 +94,8 @@ private fun rememberBottomCornerRadiiPx(): Pair<Float, Float> {
     return remember(context, fallbackPx) {
         val display = (context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager)
             ?.getDisplay(Display.DEFAULT_DISPLAY)
-        val bottomLeft = display?.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_LEFT)
-            ?.radius?.takeIf { it > 0 }?.toFloat() ?: fallbackPx
-        val bottomRight = display?.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_RIGHT)
-            ?.radius?.takeIf { it > 0 }?.toFloat() ?: fallbackPx
+        val bottomLeft = display?.compatCornerRadius(RoundedCorner.POSITION_BOTTOM_LEFT)?.takeIf { it > 0 }?.toFloat() ?: fallbackPx
+        val bottomRight = display?.compatCornerRadius(RoundedCorner.POSITION_BOTTOM_RIGHT)?.takeIf { it > 0 }?.toFloat() ?: fallbackPx
         bottomLeft to bottomRight
     }
 }

@@ -1,5 +1,6 @@
 package io.github.mangi.eta.hook.colordirect
 
+import io.github.mangi.eta.core.SdkCompat
 import io.github.mangi.eta.hook.support.HookSupport
 import io.github.mangi.eta.hook.support.DexKitTargets
 import io.github.mangi.eta.hook.support.HookInstallation
@@ -19,6 +20,7 @@ import io.github.libxposed.api.XposedModule
 import org.json.JSONObject
 import java.io.File
 
+@android.annotation.SuppressLint("NewApi")
 internal object ColorDirectHooks {
     private const val SOURCE = "ColorDirectActivity"
     private const val DIRECT_EXT_FINGER_TRIGGER = "fingerTrigger"
@@ -131,7 +133,13 @@ internal object ColorDirectHooks {
 
     private fun finishColorDirectActivity(activity: Activity) {
         activity.finishAndRemoveTask()
-        activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
+        // overrideActivityTransition 是 Android 14（API 34）新增；低版本用旧接口。
+        if (SdkCompat.atLeast34) {
+            activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
+        } else {
+            @Suppress("DEPRECATION")
+            activity.overridePendingTransition(0, 0)
+        }
     }
 
     private fun isDoubleFingerCollectIntent(intent: Intent?, startInfoClass: Class<*>?): Boolean {
@@ -153,7 +161,9 @@ internal object ColorDirectHooks {
 
     @Suppress("DEPRECATION")
     private fun resolveStartInfo(intent: Intent, startInfoClass: Class<*>?): Any? {
-        if (startInfoClass != null && Parcelable::class.java.isAssignableFrom(startInfoClass)) {
+        // getParcelableExtra(String, Class) 是 Android 13（API 33）新增重载。
+        // Android 11/12 上直接走下面的 extras 兜底，避免 NoSuchMethodError 打断 hook。
+        if (SdkCompat.atLeast33 && startInfoClass != null && Parcelable::class.java.isAssignableFrom(startInfoClass)) {
             @Suppress("UNCHECKED_CAST")
             val typedStartInfoClass = startInfoClass as Class<Parcelable>
             intent.getParcelableExtra(

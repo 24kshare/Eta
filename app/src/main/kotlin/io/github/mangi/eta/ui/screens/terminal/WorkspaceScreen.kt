@@ -1,5 +1,6 @@
 package io.github.mangi.eta.ui.screens.terminal
 
+import io.github.mangi.eta.core.isPublicStorageGranted
 import android.content.Intent
 import android.net.Uri
 import android.os.Environment
@@ -62,9 +63,9 @@ internal fun WorkspaceScreen(onBack: () -> Unit) {
     var revision by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<WorkspaceMessage?>(null) }
-    var publicAccess by remember { mutableStateOf(Environment.isExternalStorageManager()) }
+    var publicAccess by remember { mutableStateOf(isPublicStorageGranted()) }
     val accessLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        publicAccess = Environment.isExternalStorageManager()
+        publicAccess = isPublicStorageGranted()
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) scope.launch {

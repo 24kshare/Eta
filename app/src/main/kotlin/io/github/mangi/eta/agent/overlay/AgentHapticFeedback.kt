@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.overlay
 
+import android.os.Build
+import io.github.mangi.eta.core.compatVibrator
 import android.content.Context
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -42,23 +44,28 @@ internal object AgentHapticFeedback {
 
     fun perform(context: Context, type: Type) {
         if (!isSystemHapticEnabled(context)) return
-        val vibrator = context.getSystemService(VibratorManager::class.java)
-            ?.defaultVibrator
-            ?: return
+        // VibratorManager 是 Android 12（API 31）才有；旧系统回退 Vibrator。
+        val vibrator = context.compatVibrator() ?: return
         if (!vibrator.hasVibrator()) return
 
         runCatching {
-            val supportsPrimitive = vibrator
-                .arePrimitivesSupported(type.primitiveId)
-                .firstOrNull() == true
-            val effect = if (supportsPrimitive) {
-                VibrationEffect.startComposition()
-                    .addPrimitive(type.primitiveId, type.primitiveScale)
-                    .compose()
+            if (Build.VERSION.SDK_INT >= 30) {
+                // 振动原语组合（arePrimitivesSupported / startComposition）是 Android 11（API 30）新增。
+                val supportsPrimitive = vibrator
+                    .arePrimitivesSupported(type.primitiveId)
+                    .firstOrNull() == true
+                val effect = if (supportsPrimitive) {
+                    VibrationEffect.startComposition()
+                        .addPrimitive(type.primitiveId, type.primitiveScale)
+                        .compose()
+                } else {
+                    VibrationEffect.createPredefined(type.fallbackEffectId)
+                }
+                vibrator.vibrate(effect)
             } else {
-                VibrationEffect.createPredefined(type.fallbackEffectId)
+                // Android 10 回退到预定义效果。
+                vibrator.vibrate(VibrationEffect.createPredefined(type.fallbackEffectId))
             }
-            vibrator.vibrate(effect)
         }
     }
 

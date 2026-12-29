@@ -11,9 +11,11 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.os.Looper
 import android.os.SystemClock
+import android.view.Display
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityWindowInfo
 import io.github.mangi.eta.core.AndroidAgentLogger
+import io.github.mangi.eta.core.SdkCompat
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.TimeUnit
@@ -28,7 +30,13 @@ internal class AccessibilityScreenshotCapturer(
     private val screenshotExecutor: ExecutorService,
 ) {
 
+    @android.annotation.SuppressLint("NewApi")
     fun captureDisplayScreenshot(displayId: Int): AgentAccessibilityService.ScreenshotCaptureResult {
+        // AccessibilityService.takeScreenshot 是 Android 11（API 30）新增；
+        // Android 10 没有系统级无障碍截图接口，直接返回不可用（适合 Android 11+）。
+        if (!SdkCompat.supportsScreenshot) {
+            return AgentAccessibilityService.ScreenshotCaptureResult.unavailable()
+        }
         if (Looper.myLooper() == Looper.getMainLooper()) {
             return AgentAccessibilityService.ScreenshotCaptureResult.unavailable()
         }
@@ -77,10 +85,17 @@ internal class AccessibilityScreenshotCapturer(
         )
     }
 
+    @android.annotation.SuppressLint("NewApi")
     fun captureScreenshotExcludingOverlays(
         excludedPackages: Set<String> = emptySet(),
         onWindowsSubmitted: (() -> Unit)? = null,
     ): AgentAccessibilityService.ScreenshotCaptureResult {
+        // takeScreenshotOfWindow 是 Android 14（API 34）才有的逐窗口截图接口。
+        // Android 11–13 直接退化为整屏截图（takeScreenshot 从 API 30 起可用），
+        // 避免 NoSuchMethodError 以及逐窗口合图在旧系统上全部失败。
+        if (!SdkCompat.supportsWindowScreenshot) {
+            return captureDisplayScreenshot(Display.DEFAULT_DISPLAY)
+        }
         val windowsSubmitted = AtomicBoolean(false)
         fun signalWindowsSubmitted() {
             if (windowsSubmitted.compareAndSet(false, true)) {
@@ -282,6 +297,9 @@ internal class AccessibilityScreenshotCapturer(
         )
     }
 
+    // ScreenshotResult.getHardwareBuffer / getColorSpace 是 Android 11（API 30）新增；
+    // 本方法只由 takeScreenshot 回调调用，Android 10 上入口已关闭。
+    @android.annotation.SuppressLint("NewApi")
     private fun convertToSoftwareBitmap(screenshot: AccessibilityService.ScreenshotResult): Bitmap? =
         screenshot.hardwareBuffer.use { hardwareBuffer ->
             val wrapped = Bitmap.wrapHardwareBuffer(hardwareBuffer, screenshot.colorSpace)

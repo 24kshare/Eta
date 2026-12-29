@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.overlay.ui
 
+import io.github.mangi.eta.core.compatClearFitInsets
 import android.content.Context
 import android.graphics.Canvas as AndroidCanvas
 import android.graphics.LinearGradient
@@ -357,7 +358,7 @@ object GestureIndicator {
             x = 0
             y = 0
             windowAnimations = 0
-            setFitInsetsTypes(0)
+            compatClearFitInsets()
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
         var hostRef: FallbackOverlayHost? = null

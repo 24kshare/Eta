@@ -65,6 +65,7 @@ internal object VirtualDisplaySurfaceRegistry {
  * 2. action="move_to_main"：查找指定 displayId 或 packageName 的 RootTask 并调用
  *    IActivityTaskManager.moveRootTaskToDisplay 迁移至物理主屏（DEFAULT_DISPLAY）。
  */
+@android.annotation.SuppressLint("NewApi")
 internal object VirtualDisplayCommandMain {
     const val READY_PREFIX = "ETA_VD_READY:"
     const val RESULT_PREFIX = "ETA_VD_RESULT:"

@@ -15,6 +15,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import io.github.mangi.eta.agent.runtime.archive.AgentResultMailbox
+import io.github.mangi.eta.agent.runtime.archive.AgentRuntimeResultStore
 
 /**
  * 入口进程侧的 Runtime 客户端。
@@ -117,15 +118,17 @@ internal class AgentRuntimeClient(
             }
             // 最终结果或 Binder 断连负责唤醒；正常长任务不因客户端等待时长被取消。
             resultLatch.await()
-            return RunOutcome.Completed(
-                resultRef.get()?.let(AgentRuntimeWire::runResultFromBundle)
-                    ?: AgentRuntimeWire.RunResult(
-                        "",
-                        false,
-                        "",
-                        AppStrings.get(R.string.runtime_err_no_result, "Agent Runtime 未返回结果"),
-                    ),
+            val delivered = resultRef.get()?.let { bundle ->
+                runCatching { AgentRuntimeWire.runResultFromBundle(bundle) }.getOrNull()
+            } ?: return RunOutcome.Completed(
+                AgentRuntimeWire.RunResult(
+                    "",
+                    false,
+                    "",
+                    AppStrings.get(R.string.runtime_err_no_result, "Agent Runtime 未返回结果"),
+                ),
             )
+            return RunOutcome.Completed(recoverStoredResult(request.runId, delivered))
         } catch (interrupted: InterruptedException) {
             Thread.currentThread().interrupt()
             // 等待线程被中断仅表示前端观察者脱离（例如 Activity 因返回被系统销毁），
@@ -156,6 +159,24 @@ internal class AgentRuntimeClient(
             runCatching { lease.binder.unlinkToDeath(deathRecipient, 0) }
             lease.close()
         }
+    }
+
+    /**
+     * 终态在发送前已落盘，且 Runtime 与入口同进程；交付失败时直接按 runId 取回完整结果，
+     * 避免旧系统上用户只看到半截回答加一条「完整结果传输失败」。
+     */
+    private fun recoverStoredResult(
+        runId: String,
+        result: AgentRuntimeWire.RunResult,
+    ): AgentRuntimeWire.RunResult {
+        if (result.content.isNotBlank()) return result
+        val targetRunId = runId.ifBlank { result.contextSnapshotRef }
+        if (targetRunId.isBlank()) return result
+        val stored = runCatching { AgentRuntimeResultStore.find(context, targetRunId) }.getOrNull()
+            ?: return result
+        if (stored.result.content.isBlank() && stored.result.transcript.isEmpty()) return result
+        logger.info("Agent runtime result recovered from store: run=$targetRunId")
+        return stored.result
     }
 
     fun cancelRun(runId: String) {

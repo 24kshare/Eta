@@ -1,5 +1,7 @@
 package io.github.mangi.eta.hook.system
 
+import io.github.mangi.eta.core.getApplicationInfoCompat
+import io.github.mangi.eta.core.SdkCompat
 import io.github.mangi.eta.hook.support.HookSupport
 import io.github.mangi.eta.core.AssistantContextFlags
 import io.github.mangi.eta.hook.support.HookInstallation
@@ -1172,7 +1174,9 @@ internal object AssistantManager {
         if (!controlReceiverRegistered.compareAndSet(false, true)) return
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(receiverContext: Context, intent: Intent) {
-                val senderUid = sentFromUid
+                // getSentFromUid 是 Android 14（API 34）新增；Android 10–13 无法核验发送方 UID，
+                // 以 -1 交给协议层校验并拒绝该请求，避免 NoSuchMethodError 打断 hook 回调。
+                val senderUid = if (SdkCompat.atLeast34) sentFromUid else -1
                 val ordered = isOrderedBroadcast
                 val action = intent.action
                 val protocolVersion = intent.getIntExtra(
@@ -1297,13 +1301,11 @@ internal object AssistantManager {
     }
 
     private fun resolveTrustedEtaUid(context: Context): Int? {
-        val directBootFlags = PackageManager.MATCH_DIRECT_BOOT_AWARE.toLong() or
-            PackageManager.MATCH_DIRECT_BOOT_UNAWARE.toLong()
+        // PackageInfoFlags 是 Android 13（API 33）新增；低版本走 int flags 旧重载。
+        val directBootFlags = PackageManager.MATCH_DIRECT_BOOT_AWARE or
+            PackageManager.MATCH_DIRECT_BOOT_UNAWARE
         val appInfo = runCatching {
-            context.packageManager.getPackageInfo(
-                ModuleConfig.ETA_PACKAGE,
-                PackageManager.PackageInfoFlags.of(directBootFlags),
-            ).applicationInfo
+            context.packageManager.getApplicationInfoCompat(ModuleConfig.ETA_PACKAGE, directBootFlags)
         }.getOrNull() ?: return null
         return appInfo.uid.takeIf { appInfo.enabled }
     }

@@ -43,6 +43,13 @@ internal interface RuntimeRunDao : ChunkedTextDao {
         limit: Int = 8,
     ): List<RuntimeResultHeader>
 
+    @Query("SELECT * FROM runtime_results WHERE run_id = :runId LIMIT 1")
+    suspend fun resultRowByRunId(runId: String): RuntimeResultEntity?
+
+    @Transaction
+    suspend fun resultByRunId(runId: String): RuntimeResultEntity? =
+        resultRowByRunId(runId)?.let { restoreRuntimeResult(it) }
+
     @Query("SELECT * FROM runtime_results WHERE run_id = :runId AND handoff_payload = :owner")
     suspend fun ownedResultRow(runId: String, owner: String): RuntimeResultEntity?
 

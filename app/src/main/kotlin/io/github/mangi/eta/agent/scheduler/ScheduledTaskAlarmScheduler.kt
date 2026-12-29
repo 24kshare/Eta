@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.scheduler
 
+import io.github.mangi.eta.core.SdkCompat
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
@@ -15,6 +16,7 @@ import io.github.mangi.eta.data.repository.ScheduledTaskRepository
  * Doze 配额（实测 Android 17 `allow_while_idle_quota=72/h`）。进程被杀或重启后，
  * 由闹钟冷启动或系统广播重新同步。
  */
+@android.annotation.SuppressLint("NewApi")
 internal object ScheduledTaskAlarmScheduler {
     const val ACTION_ALARM_FIRE = "io.github.mangi.eta.action.SCHEDULED_TASK_ALARM"
     private const val REQUEST_CODE = 20401
@@ -33,7 +35,10 @@ internal object ScheduledTaskAlarmScheduler {
         }
 
         val triggerAt = maxOf(nextTask.nextRunAt, nowMs + MIN_FUTURITY_MS)
-        val canExact = runCatching { alarmManager.canScheduleExactAlarms() }.getOrDefault(false)
+        // canScheduleExactAlarms 是 Android 12（API 31）新增的。
+        // Android 11 没有精确闹钟权限模型，setExact* 本来就可直接使用，这里直接视为可用。
+        val canExact = SdkCompat.supportsExactAlarmApi &&
+            runCatching { alarmManager.canScheduleExactAlarms() }.getOrDefault(false)
         try {
             if (canExact) {
                 alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)

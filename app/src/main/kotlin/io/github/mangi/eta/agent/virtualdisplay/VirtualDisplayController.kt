@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.virtualdisplay
 
+import io.github.mangi.eta.core.SdkCompat
 import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
@@ -45,6 +46,7 @@ import org.lsposed.hiddenapibypass.HiddenApiBypass
  * - 展开态（画廊装裱视窗 / 用户手动接管）提升至 ~30fps 实时更新；
  * - Agent 调用 observe_screen(include_screenshot=true) 时直接提取最新原尺寸 Bitmap，无需等待无障碍截图冷却。
  */
+@android.annotation.SuppressLint("NewApi")
 internal object VirtualDisplayController {
 
     private val lock = Any()
@@ -690,6 +692,9 @@ internal object VirtualDisplayController {
         height: Int,
         densityDpi: Int,
     ): VirtualDisplay? = runCatching {
+        // Android 11–13 没有 VirtualDisplayConfig 与 FLAG_TRUSTED，
+        // 虚拟屏能力整体关闭，直接回退主屏执行（适合 Android 14 及以上系统）。
+        if (!SdkCompat.supportsTrustedVirtualDisplay) return@runCatching null
         runCatching { HiddenApiBypass.addHiddenApiExemptions("Landroid/hardware/display/") }
         val dm = appContext.getSystemService(DisplayManager::class.java) ?: return@runCatching null
         val config = VirtualDisplayConfig.Builder(

@@ -1,5 +1,6 @@
 package io.github.mangi.eta.ui.app
 
+import android.os.Build
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.AnimatorSet
@@ -38,6 +39,7 @@ internal fun computeRemainingIconAnimationMs(
     return (totalMs - elapsedMs).coerceIn(0L, maxWaitMs)
 }
 
+@android.annotation.SuppressLint("NewApi")
 private class StartupSplash(
     private val activity: ComponentActivity,
     private val isContentReady: () -> Boolean,
@@ -50,7 +52,10 @@ private class StartupSplash(
         activity.lifecycle.addObserver(this)
         // 外观配置异步读取完成后才允许首帧，避免系统启动画面先退到空白窗口。
         content.viewTreeObserver.addOnPreDrawListener(this)
-        activity.splashScreen.setOnExitAnimationListener(::onSplashScreenExit)
+        // SplashScreen / SplashScreenView 是 Android 12（API 31）新增；低版本由系统自行收起启动画面。
+        if (Build.VERSION.SDK_INT >= 31) {
+            activity.splashScreen.setOnExitAnimationListener(::onSplashScreenExit)
+        }
     }
 
     override fun onPreDraw(): Boolean {
@@ -116,7 +121,9 @@ private class StartupSplash(
         if (content.viewTreeObserver.isAlive) {
             content.viewTreeObserver.removeOnPreDrawListener(this)
         }
-        activity.splashScreen.clearOnExitAnimationListener()
+        if (Build.VERSION.SDK_INT >= 31) {
+            activity.splashScreen.clearOnExitAnimationListener()
+        }
         exitAnimator?.cancel()
         removeActiveSplashView()
         activity.lifecycle.removeObserver(this)

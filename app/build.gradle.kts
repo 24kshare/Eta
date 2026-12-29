@@ -66,7 +66,11 @@ android {
 
     defaultConfig {
         applicationId = "io.github.mangi.eta"
-        minSdk = 34
+        // 统一兼容版本：最低 Android 10（API 29），单一 APK 覆盖 Android 10 ~ 16。
+        // 上游 minSdk = 34；所有高版本能力统一由 SdkCompat 按 Build.VERSION.SDK_INT
+        // 运行时开启、关闭或降级，设置页对不可用能力置灰并提示最低系统版本，
+        // 详见 core/SdkCompat.kt 与 ui/screens/settings/SystemCompatibilityScreen.kt。
+        minSdk = 29
         targetSdk = 37
         // 版本号维护在根目录 version.properties，单独提交版本号更新不触发 main 分支 CI 构建。
         versionCode = appVersionCode
@@ -94,8 +98,8 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = ".debug"
-            // 版本名带构建类型标记，设置页与 APK 文件名据此区分 Debug 包
+            // 统一兼容版沿用官方包名 io.github.mangi.eta，不附加 .debug 后缀，
+            // 确保可直接覆盖安装 4.0.2 并保留会话、记忆与 Linux 环境数据。
             versionNameSuffix = "-debug" + buildMetadataSuffix
             // CI 或本地提供发布证书时复用固定签名，确保 Debug 包可连续覆盖安装
             signingConfigs.findByName("release")?.let { signingConfig = it }

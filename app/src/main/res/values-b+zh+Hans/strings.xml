@@ -1,5 +1,33 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <resources>
+  <string name="compat_screen_title">系统兼容性</string>
+  <string name="compat_screen_summary">查看各功能所需的最低系统版本</string>
+  <string name="compat_current_system">当前系统</string>
+  <string name="compat_device_system">Android 版本</string>
+  <string name="compat_summary_title">能力状态</string>
+  <string name="compat_summary_desc">可用 %1$d 项，不可用 %2$d 项</string>
+  <string name="compat_unavailable_title">当前系统不可用</string>
+  <string name="compat_available_title">当前系统可用</string>
+  <string name="compat_requires_android">需要 %1$s 及以上，当前系统不支持</string>
+  <string name="compat_available_requires">自 %1$s 起支持</string>
+  <string name="compat_cap_screenshot_title">无障碍整屏截图</string>
+  <string name="compat_cap_screenshot_desc">通过无障碍服务进行系统级屏幕截图。</string>
+  <string name="compat_cap_exact_alarm_title">精确闹钟调度</string>
+  <string name="compat_cap_exact_alarm_desc">定时任务的精确闹钟与系统授权页。</string>
+  <string name="compat_cap_blur_title">模糊与玻璃效果</string>
+  <string name="compat_cap_blur_desc">基于 RenderEffect 的模糊与玻璃背景渲染。</string>
+  <string name="compat_cap_app_locale_title">应用级语言</string>
+  <string name="compat_cap_app_locale_desc">独立于系统语言切换本应用语言。</string>
+  <string name="compat_cap_package_flags_title">类型化包信息查询</string>
+  <string name="compat_cap_package_flags_desc">基于 PackageInfoFlags / ResolveInfoFlags 的应用与语音服务查询。</string>
+  <string name="compat_cap_trusted_display_title">受信任后台虚拟屏</string>
+  <string name="compat_cap_trusted_display_desc">使用 VirtualDisplayConfig 的受信任、焦点与输入法隔离标志。</string>
+  <string name="compat_cap_window_screenshot_title">逐窗口截图</string>
+  <string name="compat_cap_window_screenshot_desc">单独截取某个无障碍窗口，而非整屏。</string>
+  <string name="compat_cap_background_activity_title">后台启动 Activity 显式授权</string>
+  <string name="compat_cap_background_activity_desc">ActivityOptions 的后台启动 Activity 授权模式。</string>
+  <string name="compat_cap_live_update_title">Live Updates 实时更新</string>
+  <string name="compat_cap_live_update_desc">持续通知的 Live Updates / 流体云能力。</string>
   <string name="conversation_stop_and_delete">停止任务并删除</string>
   <string name="conversation_stop_and_delete_message">此会话的任务将先停止，结果保存后删除会话。</string>
   <string name="conversation_delete_save_failed">无法保存或确认任务结果，会话尚未删除。</string>
@@ -10,6 +38,7 @@
   <string name="tool_present_to_user">呈现到主屏</string>
   <string name="tool_present_to_user_description">将后台虚拟屏中已准备就绪的页面无缝移交到物理主屏前台。</string>
   <string name="settings_virtual_display_title">后台虚拟屏执行</string>
+    <string name="settings_virtual_display_unsupported">需要 Android 14 及以上；当前系统无法提供受信任后台虚拟屏。</string>
   <string name="overlay_virtual_canvas_auto">后台画布</string>
   <string name="overlay_virtual_canvas_takeover">手动接管中</string>
   <string name="overlay_virtual_takeover">接管</string>

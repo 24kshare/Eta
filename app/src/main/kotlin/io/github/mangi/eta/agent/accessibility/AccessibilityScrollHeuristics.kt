@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.accessibility
 
+import io.github.mangi.eta.core.safeUniqueId
+import io.github.mangi.eta.core.SdkCompat
 import android.graphics.Rect
 import android.os.Bundle
 import android.view.View
@@ -90,7 +92,7 @@ internal data class ScrollTargetIdentity(
 ) {
     companion object {
         fun from(node: AccessibilityNodeInfo): ScrollTargetIdentity = ScrollTargetIdentity(
-            uniqueId = node.uniqueId.orEmpty(),
+            uniqueId = node.safeUniqueId(),
             viewId = node.viewIdResourceName.orEmpty(),
             className = node.className?.toString().orEmpty(),
             bounds = Rect().also(node::getBoundsInScreen),
@@ -101,6 +103,7 @@ internal data class ScrollTargetIdentity(
 /**
  * 无障碍滚动容器筛选、动作选择、边界判定与前后内容锚点位移推断的纯启发式策略集合。
  */
+@android.annotation.SuppressLint("NewApi")
 internal object AccessibilityScrollHeuristics {
 
     private const val MAX_UI_TREE_DEPTH = 24
@@ -288,7 +291,7 @@ internal object AccessibilityScrollHeuristics {
                 if (!node.isVisibleToUser) return
                 val bounds = node.boundsInScreenRect()
                 val key = buildString {
-                    append(node.uniqueId.orEmpty())
+                    append(node.safeUniqueId())
                     append('|')
                     append(node.className?.toString().orEmpty())
                     append('|')
@@ -299,7 +302,7 @@ internal object AccessibilityScrollHeuristics {
                     append(node.contentDescription?.toString().orEmpty().take(80))
                 }
                 if (
-                    node.uniqueId?.isNotBlank() == true ||
+                    node.safeUniqueId().isNotBlank() ||
                     node.viewIdResourceName?.isNotBlank() == true ||
                     node.text?.isNotBlank() == true ||
                     node.contentDescription?.isNotBlank() == true

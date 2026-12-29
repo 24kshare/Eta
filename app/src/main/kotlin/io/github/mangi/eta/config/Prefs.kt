@@ -9,6 +9,7 @@ import io.github.mangi.eta.agent.model.catalog.AgentFileToolCatalog
 import io.github.mangi.eta.agent.model.catalog.AgentPhoneToolCatalog
 import io.github.mangi.eta.agent.model.catalog.AgentTerminalToolCatalog
 import io.github.mangi.eta.agent.tool.AgentConsolidatedTools
+import io.github.mangi.eta.core.SdkCompat
 import io.github.mangi.eta.data.model.ReasoningEffort
 import org.json.JSONArray
 
@@ -187,6 +188,13 @@ internal object Prefs {
     fun isEnabled(key: String): Boolean {
         if (key == Keys.ASSISTANT_AUTO_CONFIG) {
             liveAssistantAutoConfig?.let { return it }
+        }
+        // 兼容分支（Android 11–13 / API < 34）：后台受信任虚拟屏依赖 VirtualDisplayConfig、
+        // FLAG_TRUSTED / OWN_FOCUS / STEAL_TOP_FOCUS_DISABLED 与 IME 隔离策略，
+        // 这些能力在 14 以下根本不存在，开关打开也只会回退主屏。
+        // 因此强制关闭，并忽略用户已保存的值（适合 Android 14+ 的设备才可用）。
+        if (!SdkCompat.supportsTrustedVirtualDisplay && key == Keys.AGENT_VIRTUAL_DISPLAY_ENABLED) {
+            return false
         }
         val default = Keys.BOOLEAN_DEFAULTS[key] ?: true
         val preferences = if (key in Keys.LOCAL_AGENT_KEYS) localAgent ?: remote else remote
