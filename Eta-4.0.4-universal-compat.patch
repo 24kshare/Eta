@@ -71,6 +71,15 @@ index 65623607..57105db5 100644
  
          <activity
              android:name=".ui.MainActivity"
+diff --git a/app/src/main/assets/native-sources/eta-native-build.tgz b/app/src/main/assets/native-sources/eta-native-build.tgz
+index 7e3f38b9..f15728b5 100644
+Binary files a/app/src/main/assets/native-sources/eta-native-build.tgz and b/app/src/main/assets/native-sources/eta-native-build.tgz differ
+diff --git a/app/src/main/jniLibs/arm64-v8a/libeta_pty.so b/app/src/main/jniLibs/arm64-v8a/libeta_pty.so
+index fbacea83..5fddff39 100755
+Binary files a/app/src/main/jniLibs/arm64-v8a/libeta_pty.so and b/app/src/main/jniLibs/arm64-v8a/libeta_pty.so differ
+diff --git a/app/src/main/jniLibs/arm64-v8a/libproot_exec.so b/app/src/main/jniLibs/arm64-v8a/libproot_exec.so
+index bccaad68..977e4903 100755
+Binary files a/app/src/main/jniLibs/arm64-v8a/libproot_exec.so and b/app/src/main/jniLibs/arm64-v8a/libproot_exec.so differ
 diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/accessibility/AccessibilityNodeTreeCollector.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/accessibility/AccessibilityNodeTreeCollector.kt
 index 7e5a2531..16d7c23a 100644
 --- a/app/src/main/kotlin/io/github/mangi/eta/agent/accessibility/AccessibilityNodeTreeCollector.kt
@@ -1859,6 +1868,42 @@ index b7301742..c4e17d4b 100644
          val batteryUnrestricted = runCatching {
              powerManager?.isIgnoringBatteryOptimizations(appContext.packageName) == true
          }.getOrDefault(false)
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/terminal/DetachedTaskSupervisor.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/terminal/DetachedTaskSupervisor.kt
+index 8248ee9b..26569811 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/terminal/DetachedTaskSupervisor.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/terminal/DetachedTaskSupervisor.kt
+@@ -402,7 +402,11 @@ internal class DetachedTaskSupervisor(
+                 return@synchronized DaemonStartResult.Failed("TASK_CANCELLED", "后台任务已取消")
+             }
+             val script = "printf '%s\\n' \"${'$'}${'$'}\" > ${shellQuote(pidFile.absolutePath)}; $payload"
+-            val launcher = "if command -v setsid >/dev/null 2>&1; then exec setsid -w sh -c ${shellQuote(script)}; else exec sh -c ${shellQuote(script)}; fi"
++            // Android 10 的 toybox setsid 不支持 -w，先探测再降级为不带 -w 的 setsid。
++            val launcher = "if setsid -w true >/dev/null 2>&1; then " +
++                "exec setsid -w sh -c ${shellQuote(script)}; " +
++                "elif command -v setsid >/dev/null 2>&1; then " +
++                "exec setsid sh -c ${shellQuote(script)}; else exec sh -c ${shellQuote(script)}; fi"
+             val process = try {
+                 ProcessBuilder("sh", "-c", launcher).apply {
+                     environment()[ETA_PROCESS_OWNER_ENV] = token
+diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/terminal/ShellProcessSupervisor.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/terminal/ShellProcessSupervisor.kt
+index 58b7e70e..8f86e44d 100644
+--- a/app/src/main/kotlin/io/github/mangi/eta/agent/terminal/ShellProcessSupervisor.kt
++++ b/app/src/main/kotlin/io/github/mangi/eta/agent/terminal/ShellProcessSupervisor.kt
+@@ -248,8 +248,12 @@ internal class ShellProcessSupervisor(
+             "printf '%s unavailable\\n' \"${'$'}${'$'}\" > $path; exit 126"
+         }
+         val safeSetsid = shellQuote(setsidCommand)
+-        return "$exportOwner; if command -v $safeSetsid >/dev/null 2>&1; then " +
+-            "exec $safeSetsid -w sh -c ${shellQuote(groupScript)}; else $fallback; fi"
++        // Android 10 的 toybox setsid 仅支持 -t，不支持 -w；先探测再决定是否带 -w，
++        // 否则 exec setsid -w 会直接失败，归属文件无法写入，整条 shell 启动链路都会返回 null。
++        return "$exportOwner; if $safeSetsid -w true >/dev/null 2>&1; then " +
++            "exec $safeSetsid -w sh -c ${shellQuote(groupScript)}; " +
++            "elif command -v $safeSetsid >/dev/null 2>&1; then " +
++            "exec $safeSetsid sh -c ${shellQuote(groupScript)}; else $fallback; fi"
+     }
+ 
+     /**
 diff --git a/app/src/main/kotlin/io/github/mangi/eta/agent/terminal/TerminalRuntime.kt b/app/src/main/kotlin/io/github/mangi/eta/agent/terminal/TerminalRuntime.kt
 index ea818081..5a8ae00a 100644
 --- a/app/src/main/kotlin/io/github/mangi/eta/agent/terminal/TerminalRuntime.kt
@@ -3735,6 +3780,67 @@ index 9d99695a..f3b44795 100644
              ),
              AgentRuntimePolicy.permissions(preferences),
          )
+diff --git a/app/src/test/kotlin/io/github/mangi/eta/agent/terminal/ShellProcessSupervisorTest.kt b/app/src/test/kotlin/io/github/mangi/eta/agent/terminal/ShellProcessSupervisorTest.kt
+index b4605203..bacae6fe 100644
+--- a/app/src/test/kotlin/io/github/mangi/eta/agent/terminal/ShellProcessSupervisorTest.kt
++++ b/app/src/test/kotlin/io/github/mangi/eta/agent/terminal/ShellProcessSupervisorTest.kt
+@@ -4,8 +4,10 @@ import java.io.File
+ import java.io.IOException
+ import java.nio.file.Files
+ import java.nio.file.Paths
++import java.util.concurrent.TimeUnit
+ import org.junit.Assert.assertEquals
+ import org.junit.Assert.assertFalse
++import org.junit.Assert.assertNotNull
+ import org.junit.Assert.assertNull
+ import org.junit.Assert.assertTrue
+ import org.junit.Rule
+@@ -32,6 +34,45 @@ class ShellProcessSupervisorTest {
+         assertNull(process)
+     }
+ 
++    @Test
++    fun setsidWithoutWaitSupportFallsBackAndStillStartsShellProcess() {
++        // Android 10 toybox 的 setsid 仅支持 -t，传入 -w 会直接报错退出。
++        val fakeSetsid = File(temporary.root, "toybox-setsid").apply {
++            writeText(
++                "#!/bin/sh\n" +
++                    "if [ \"\$1\" = \"-w\" ]; then echo 'setsid: unrecognized option' >&2; exit 1; fi\n" +
++                    "exec \"\$@\"\n",
++            )
++            check(setExecutable(true))
++        }
++        val supervisor = ShellProcessSupervisor(
++            allowTreeFallback = false,
++            setsidCommand = fakeSetsid.absolutePath,
++        )
++        val launcher = supervisor.buildTrackedShellLauncher(
++            ownershipFile = File(temporary.root, "eta-android10.owner"),
++            ownershipToken = "token123",
++            command = "echo ok",
++            identity = "user",
++            environment = TerminalEnvironment.ANDROID,
++            linuxRootfsPath = null,
++        )
++        assertTrue(launcher.contains("'${fakeSetsid.absolutePath}' -w true"))
++        assertTrue(launcher.contains("exec '${fakeSetsid.absolutePath}' sh -c"))
++        assertTrue(launcher.contains("elif command -v '${fakeSetsid.absolutePath}'"))
++        val syntax = ProcessBuilder("sh", "-n", "-c", launcher).redirectErrorStream(true).start()
++        assertEquals(syntax.inputStream.bufferedReader().readText(), 0, syntax.waitFor())
++
++        val process = supervisor.startShellProcess(
++            identity = "user",
++            command = "echo ok",
++            mergeStderr = false,
++        )
++        assertNotNull(process)
++        process!!.waitFor(3, TimeUnit.SECONDS)
++        supervisor.retireExitedProcess(process)
++    }
++
+     @Test
+     fun rootAndroidPayloadUsesDiscoveredBusyBoxWithoutChangingUserShell() {
+         val supervisor = ShellProcessSupervisor()
 diff --git a/app/src/test/kotlin/io/github/mangi/eta/ui/state/AgentRunMessageProjectorTest.kt b/app/src/test/kotlin/io/github/mangi/eta/ui/state/AgentRunMessageProjectorTest.kt
 index 002d3685..e0563d4a 100644
 --- a/app/src/test/kotlin/io/github/mangi/eta/ui/state/AgentRunMessageProjectorTest.kt
@@ -3763,7 +3869,7 @@ index 768417b3..24c9c3b3 100644
  android.nonTransitiveRClass=true
 +ANDROID_NDK_HOME=/opt/android-sdk/ndk/30.0.16248370
 diff --git a/scripts/build-terminal-native.sh b/scripts/build-terminal-native.sh
-index c1d8f029..51751b6c 100755
+index c1d8f029..a58443a5 100755
 --- a/scripts/build-terminal-native.sh
 +++ b/scripts/build-terminal-native.sh
 @@ -32,7 +32,7 @@ eta_toolchain="$eta_ndk/toolchains/llvm/prebuilt/$eta_host/bin"
@@ -3771,17 +3877,17 @@ index c1d8f029..51751b6c 100755
  eta_build=${ETA_NATIVE_BUILD:-$eta_repo/.analysis/eta-native-build}
  eta_output="$eta_repo/app/src/main/jniLibs"
 -eta_api=34
-+eta_api=30
++eta_api=29
  trap 'printf "本地构建失败，请检查 %s 下的 configure.log / build.log。\n" "$eta_build" >&2' ERR
  mkdir -p "$eta_sources" "$eta_build/tools" "$eta_output"
  ln -sf "$eta_toolchain/llvm-readelf" "$eta_build/tools/readelf"
 diff --git a/version.properties b/version.properties
-index 6022c04f..c714bc86 100644
+index 6022c04f..b41eb84f 100644
 --- a/version.properties
 +++ b/version.properties
 @@ -1,3 +1,3 @@
  # versionCode 规则：yyyyMMdd + 两位当日序号（01 起），发版时随 versionName 一起手动递增。
 -versionCode=2026122901
 -versionName=4.0.4
-+versionCode=2026122905
++versionCode=2026123101
 +versionName=4.0.4-universal
