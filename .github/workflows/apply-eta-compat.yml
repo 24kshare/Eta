@@ -1,10 +1,10 @@
 name: Apply Eta universal compat patch
 
 # 只需要在浏览器里上传这几个文件到 fork 仓库：
-#   1. Eta-4.0.4-universal-compat.patch  （仓库根目录）
+#   1. Eta-4.0.5-universal-compat.patch  （仓库根目录）
 #   2. .github/workflows/apply-eta-compat.yml  （本文件）
 #   3. README-compat.md  （可选：兼容版 README，会自动覆盖生成树里的 README.md）
-# 手动运行本工作流后，会基于上游 28c4cdd5（v4.0.4）应用补丁并构建签名 APK，
+# 手动运行本工作流后，会基于上游 4142c5fa（v4.0.5）应用补丁并构建签名 APK，
 # 产物在本次运行的 Artifacts 中；compat-universal 分支的同步由维护者用 PAT 完成。
 # 补丁已去掉 .debug 后缀与 "Eta Debug" 应用名覆盖，
 # 因此用 assembleDebug 构建即得到官方包名 io.github.mangi.eta。
@@ -25,21 +25,21 @@ jobs:
           path: fork
           fetch-depth: 0
 
-      - name: Checkout upstream 4.0.4
+      - name: Checkout upstream 4.0.5
         uses: actions/checkout@v6
         with:
           repository: Mangi-11/Eta
-          ref: 28c4cdd5a7f18704d1f174790ad0447f37d2720b
+          ref: 4142c5fa
           path: eta
           fetch-depth: 0
 
       - name: Apply compat patch
         working-directory: eta
         run: |
-          git apply --check ../fork/Eta-4.0.4-universal-compat.patch
-          git apply ../fork/Eta-4.0.4-universal-compat.patch
+          git apply --check ../fork/Eta-4.0.5-universal-compat.patch
+          git apply ../fork/Eta-4.0.5-universal-compat.patch
           # 把补丁保留在生成的目录树里，便于下次同步上游时复用
-          cp ../fork/Eta-4.0.4-universal-compat.patch .
+          cp ../fork/Eta-4.0.5-universal-compat.patch .
           # 用 fork 分支里的兼容版说明覆盖上游原版 README（未提供则保持上游原样）
           if [ -f ../fork/README-compat.md ]; then
             cp ../fork/README-compat.md README.md
@@ -72,7 +72,7 @@ jobs:
         if: env.ETA_RELEASE_STORE_FILE != ''
         uses: actions/upload-artifact@v7
         with:
-          name: Eta-v4.0.4-universal
+          name: Eta-v4.0.5-universal
           path: eta/app/build/outputs/apk/debug/Eta-v*.apk
 
       - name: Commit patched tree
@@ -82,7 +82,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           if ! git diff --cached --quiet; then
-            git commit -m "Eta 4.0.4 universal compat (Android 10~16, minSdk 29)"
+            git commit -m "Eta 4.0.5 universal compat (Android 10~16, minSdk 29)"
           fi
 
       # 必须在 commit 之后执行：git archive HEAD 只打包已提交内容，不含未提交工作区改动
@@ -93,5 +93,5 @@ jobs:
       - name: Upload patched source tree
         uses: actions/upload-artifact@v7
         with:
-          name: Eta-4.0.4-universal-source
+          name: Eta-4.0.5-universal-source
           path: ${{ runner.temp }}/eta-compat-universal-source.tar.gz
