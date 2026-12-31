@@ -1,20 +1,9 @@
 name: Eta Build
 
+# 上游原版在 push 时自动构建；本 fork 的 main 仅作上游镜像，不再自动构建，
+# 避免每次同步上游（会更新本文件、重置 disabled 状态）都误触发基线构建。
+# 需要构建上游基线时手动运行即可。
 on:
-  push:
-    branches:
-      - main
-    tags:
-      - "v*"
-    # 仅作用于分支推送，GitHub Actions 对 v* 标签推送会自动忽略 paths-ignore；
-    # 不使用通配 "**.md"，避免误伤打包进 APK 的内置技能文档（app/src/main/assets/.../SKILL.md）。
-    paths-ignore:
-      - "*.md"
-      - "docs/**"
-      - ".github/*.md"
-      - "scripts/**/README.md"
-      - "LICENSE"
-      - "version.properties"
   workflow_dispatch:
 
 permissions:
