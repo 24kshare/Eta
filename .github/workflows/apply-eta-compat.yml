@@ -11,6 +11,15 @@ name: Apply Eta universal compat patch
 
 on:
   workflow_dispatch:
+    inputs:
+      build_type:
+        description: "构建变体：debug（不混淆）/ release（R8 混淆+资源收缩）"
+        required: false
+        default: debug
+        type: choice
+        options:
+          - debug
+          - release
 
 permissions:
   contents: write
@@ -59,21 +68,27 @@ jobs:
             echo "ETA_RELEASE_STORE_FILE=$RUNNER_TEMP/eta-release.jks" >> "$GITHUB_ENV"
           fi
 
-      - name: Build debug APK with release signing
+      - name: Build APK with release signing
         if: env.ETA_RELEASE_STORE_FILE != ''
         working-directory: eta
         env:
           ETA_RELEASE_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
           ETA_RELEASE_KEY_ALIAS: ${{ secrets.ALIAS }}
           ETA_RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew :app:assembleDebug
+        run: |
+          case "${{ inputs.build_type || 'debug' }}" in
+            release) VARIANT=Release ;;
+            *)       VARIANT=Debug ;;
+          esac
+          echo "构建变体: $VARIANT"
+          ./gradlew ":app:assemble$VARIANT"
 
-      - name: Upload debug APK
+      - name: Upload APK
         if: env.ETA_RELEASE_STORE_FILE != ''
         uses: actions/upload-artifact@v7
         with:
-          name: Eta-v4.0.5-universal
-          path: eta/app/build/outputs/apk/debug/Eta-v*.apk
+          name: Eta-v4.0.5-universal-${{ inputs.build_type || 'debug' }}
+          path: eta/app/build/outputs/apk/${{ inputs.build_type || 'debug' }}/Eta-v*.apk
 
       - name: Commit patched tree
         working-directory: eta
