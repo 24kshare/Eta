@@ -10,7 +10,6 @@
 
 <a href="https://trendshift.io/repositories/116433"><img src="https://trendshift.io/api/badge/trendshift/repositories/116433/daily?language=Kotlin" alt="Eta · Trendshift Kotlin 日榜" width="250" height="55"></a>
 
-
 **大模型时代的 AI 助手，也是 Android 原生 Harness。**
 
 手机预装助手握有系统入口与本机记忆库，但绑定自家模型、难以跟上前沿模型迭代，且在移动互联网的商业与生态边界下处处受限；第三方移动 Agent 或搬进 Linux 容器的桌面 Agent 虽能调日历等通用权限接口，却困在应用沙盒里，很难深入 Android 系统底层。**Eta** 用 Kotlin 构建了一套 **Android 原生 Harness**，独立实现 `Agent Runtime` 与 `Agent Loop`，直接调用 Android 系统服务、`AppFunctions` 与系统内置应用（闹钟、便签、日历等）原生接口，支持在任意界面长按电源键唤起、结合屏幕内容问答或发起任务，并通过 **GUI Agent** 在主屏或**后台虚拟屏**中跨应用自动执行。
