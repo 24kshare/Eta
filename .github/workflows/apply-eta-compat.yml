@@ -7,19 +7,10 @@ name: Apply Eta universal compat patch
 # 手动运行本工作流后，会基于上游 4142c5fa（v4.0.5）应用补丁并构建签名 APK，
 # 产物在本次运行的 Artifacts 中；compat-universal 分支的同步由维护者用 PAT 完成。
 # 补丁已去掉 .debug 后缀与 "Eta Debug" 应用名覆盖，
-# 因此用 assembleDebug 构建即得到官方包名 io.github.mangi.eta。
+# 因此用 assembleRelease 构建即得到官方包名 io.github.mangi.eta（R8 混淆，与上游正式版一致）。
 
 on:
   workflow_dispatch:
-    inputs:
-      build_type:
-        description: "构建变体：debug（不混淆）/ release（R8 混淆+资源收缩）"
-        required: false
-        default: debug
-        type: choice
-        options:
-          - debug
-          - release
 
 permissions:
   contents: write
@@ -76,19 +67,15 @@ jobs:
           ETA_RELEASE_KEY_ALIAS: ${{ secrets.ALIAS }}
           ETA_RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          case "${{ inputs.build_type || 'debug' }}" in
-            release) VARIANT=Release ;;
-            *)       VARIANT=Debug ;;
-          esac
-          echo "构建变体: $VARIANT"
-          ./gradlew ":app:assemble$VARIANT"
+          echo "构建变体: Release（R8 混淆 + 资源收缩，与上游正式版一致）"
+          ./gradlew :app:assembleRelease
 
       - name: Upload APK
         if: env.ETA_RELEASE_STORE_FILE != ''
         uses: actions/upload-artifact@v7
         with:
-          name: Eta-v4.0.5-universal-${{ inputs.build_type || 'debug' }}
-          path: eta/app/build/outputs/apk/${{ inputs.build_type || 'debug' }}/Eta-v*.apk
+          name: Eta-v4.0.5-universal
+          path: eta/app/build/outputs/apk/release/Eta-v*.apk
 
       - name: Commit patched tree
         working-directory: eta
