@@ -248,8 +248,12 @@ internal class ShellProcessSupervisor(
             "printf '%s unavailable\\n' \"${'$'}${'$'}\" > $path; exit 126"
         }
         val safeSetsid = shellQuote(setsidCommand)
-        return "$exportOwner; if command -v $safeSetsid >/dev/null 2>&1; then " +
-            "exec $safeSetsid -w sh -c ${shellQuote(groupScript)}; else $fallback; fi"
+        // Android 10 的 toybox setsid 仅支持 -t，不支持 -w；先探测再决定是否带 -w，
+        // 否则 exec setsid -w 会直接失败，归属文件无法写入，整条 shell 启动链路都会返回 null。
+        return "$exportOwner; if $safeSetsid -w true >/dev/null 2>&1; then " +
+            "exec $safeSetsid -w sh -c ${shellQuote(groupScript)}; " +
+            "elif command -v $safeSetsid >/dev/null 2>&1; then " +
+            "exec $safeSetsid sh -c ${shellQuote(groupScript)}; else $fallback; fi"
     }
 
     /**

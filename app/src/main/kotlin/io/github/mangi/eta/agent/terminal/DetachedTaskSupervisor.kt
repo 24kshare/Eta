@@ -402,7 +402,11 @@ internal class DetachedTaskSupervisor(
                 return@synchronized DaemonStartResult.Failed("TASK_CANCELLED", "后台任务已取消")
             }
             val script = "printf '%s\\n' \"${'$'}${'$'}\" > ${shellQuote(pidFile.absolutePath)}; $payload"
-            val launcher = "if command -v setsid >/dev/null 2>&1; then exec setsid -w sh -c ${shellQuote(script)}; else exec sh -c ${shellQuote(script)}; fi"
+            // Android 10 的 toybox setsid 不支持 -w，先探测再降级为不带 -w 的 setsid。
+            val launcher = "if setsid -w true >/dev/null 2>&1; then " +
+                "exec setsid -w sh -c ${shellQuote(script)}; " +
+                "elif command -v setsid >/dev/null 2>&1; then " +
+                "exec setsid sh -c ${shellQuote(script)}; else exec sh -c ${shellQuote(script)}; fi"
             val process = try {
                 ProcessBuilder("sh", "-c", launcher).apply {
                     environment()[ETA_PROCESS_OWNER_ENV] = token

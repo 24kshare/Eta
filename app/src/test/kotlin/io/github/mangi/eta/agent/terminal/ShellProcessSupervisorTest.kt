@@ -4,8 +4,10 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Paths
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -30,6 +32,45 @@ class ShellProcessSupervisorTest {
         )
 
         assertNull(process)
+    }
+
+    @Test
+    fun setsidWithoutWaitSupportFallsBackAndStillStartsShellProcess() {
+        // Android 10 toybox 的 setsid 仅支持 -t，传入 -w 会直接报错退出。
+        val fakeSetsid = File(temporary.root, "toybox-setsid").apply {
+            writeText(
+                "#!/bin/sh\n" +
+                    "if [ \"\$1\" = \"-w\" ]; then echo 'setsid: unrecognized option' >&2; exit 1; fi\n" +
+                    "exec \"\$@\"\n",
+            )
+            check(setExecutable(true))
+        }
+        val supervisor = ShellProcessSupervisor(
+            allowTreeFallback = false,
+            setsidCommand = fakeSetsid.absolutePath,
+        )
+        val launcher = supervisor.buildTrackedShellLauncher(
+            ownershipFile = File(temporary.root, "eta-android10.owner"),
+            ownershipToken = "token123",
+            command = "echo ok",
+            identity = "user",
+            environment = TerminalEnvironment.ANDROID,
+            linuxRootfsPath = null,
+        )
+        assertTrue(launcher.contains("'${fakeSetsid.absolutePath}' -w true"))
+        assertTrue(launcher.contains("exec '${fakeSetsid.absolutePath}' sh -c"))
+        assertTrue(launcher.contains("elif command -v '${fakeSetsid.absolutePath}'"))
+        val syntax = ProcessBuilder("sh", "-n", "-c", launcher).redirectErrorStream(true).start()
+        assertEquals(syntax.inputStream.bufferedReader().readText(), 0, syntax.waitFor())
+
+        val process = supervisor.startShellProcess(
+            identity = "user",
+            command = "echo ok",
+            mergeStderr = false,
+        )
+        assertNotNull(process)
+        process!!.waitFor(3, TimeUnit.SECONDS)
+        supervisor.retireExitedProcess(process)
     }
 
     @Test
